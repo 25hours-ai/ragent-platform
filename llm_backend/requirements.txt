@@ -1,0 +1,72 @@
+# 核心框架
+fastapi==0.104.1
+uvicorn[standard]==0.37.0
+SQLAlchemy==2.0.42
+asyncmy==0.2.9
+python-dotenv==1.0.0
+pydantic==2.11.7
+pydantic-settings==2.10.1
+
+# 数据库相关
+aiomysql==0.2.0
+alembic==1.8.1
+
+# LLM相关
+langchain==0.3.27
+langchain-community==0.3.29
+langchain-core==0.3.86
+langchain-openai==0.3.29
+langchain-ollama==0.3.6
+langchain-experimental==0.3.4
+langchain-text-splitters==0.3.11
+langgraph==0.4.8
+openai==1.97.1
+ollama==0.5.1
+
+# 知识图谱
+networkx==3.4.2
+
+# 向量数据库
+chromadb==1.0.17
+langchain-chroma==0.2.5
+langchain-milvus==0.1.6
+pymilvus==2.4.9
+
+# 文档处理
+PyPDF2==3.0.1
+PyMuPDF==1.27.2
+python-docx==1.2.0
+python-pptx==1.0.2
+unstructured==0.18.11
+pytesseract==0.3.13
+Pillow==11.2.1
+
+# 中文分词
+jieba==0.42.1
+
+# 数据格式
+jsonlines==4.0.0
+PyYAML==6.0.2
+
+# 嵌入模型
+sentence-transformers==5.1.0
+
+# 工具类
+requests==2.32.5
+httpx==0.28.1
+python-multipart==0.0.20
+python-jose==3.5.0
+passlib==1.7.4
+bcrypt==4.3.0
+email-validator==2.3.0
+
+# 日志和监控
+python-json-logger==2.0.7
+
+# 工具
+tqdm==4.67.1
+numpy==2.3.2
+pandas==2.2.3
+
+# 前端支持
+aiofiles==24.1.0

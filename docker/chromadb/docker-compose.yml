@@ -1,0 +1,29 @@
+version: '3.9'
+
+services:
+  chroma:
+    image: chromadb/chroma:latest
+    container_name: chromadb
+    labels:
+      - "com.ragent-platform.group=RAGent-platform"
+    ports:
+      - "8002:8000"
+    environment:
+      - CHROMA_SERVER_HOST=0.0.0.0
+      - CHROMA_SERVER_HTTP_PORT=8000
+      - CHROMA_DB_IMPL=duckdb+parquet
+      - CHROMA_DB_PATH=/chromadb/data
+      - LOG_LEVEL=INFO
+      - PYTHONUNBUFFERED=1
+      # 性能优化配置
+      - ANONYMIZED_TELEMETRY=False
+      - HNSW_CONSTRUCTION_EF=100
+      - HNSW_SEARCH_EF=100
+    volumes:
+      - ./data:/chromadb/data
+    command: [
+      "run",
+      "--host", "0.0.0.0",
+      "--port", "8000",
+      "--path", "/chromadb/data"
+    ]
