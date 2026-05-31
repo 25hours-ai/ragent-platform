@@ -73,7 +73,7 @@ class Settings(BaseSettings):
     SECRET_KEY: str = "your-secret-key"  # 在生产环境中使用安全的密钥
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
-    REFRESH_TOKEN_EXPIRE_DAYS: int = 7
+    REFRESH_TOKEN_EXPIRE_HOURS: int = 4
     
     # Embedding settings 
     EMBEDDING_TYPE: str = "ollama"  # ollama, huggingface, openai, custom 或 vllm
