@@ -32,8 +32,6 @@ class OpenAIEmbedding(EmbeddingProvider):
             api_key=api_key,
             base_url=api_base,  # 支持自定义 endpoint（如反向代理）
             organization=organization,
-            # 请求超时等可扩展参数
-            timeout=30,
         )
         logger.info(f"🌐 OpenAI Embedding loaded: {model}")
 

@@ -2,7 +2,7 @@
 fastapi==0.104.1
 uvicorn[standard]==0.37.0
 SQLAlchemy==2.0.42
-asyncmy==0.2.9
+asyncmy==0.2.11
 python-dotenv==1.0.0
 pydantic==2.11.7
 pydantic-settings==2.10.1
@@ -29,8 +29,7 @@ networkx==3.4.2
 # 向量数据库
 chromadb==1.0.17
 langchain-chroma==0.2.5
-langchain-milvus==0.1.6
-pymilvus==2.4.9
+pymilvus>=2.3.5                # 兼容 2.x 和 3.x
 
 # 文档处理
 PyPDF2==3.0.1
@@ -62,6 +61,7 @@ email-validator==2.3.0
 
 # 日志和监控
 python-json-logger==2.0.7
+langfuse>=2.0.0
 
 # 工具
 tqdm==4.67.1

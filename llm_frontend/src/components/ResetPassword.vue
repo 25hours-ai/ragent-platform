@@ -1,40 +1,39 @@
 <template>
-  <div class="reset-password-container">
-    <div class="reset-password-card">
-      <div class="reset-password-header">
-        <div class="reset-password-logo">AI</div>
-        <h1 class="reset-password-title">重置密码</h1>
-        <p class="reset-password-subtitle">请输入您的邮箱以接收重置密码链接</p>
+  <div class="auth-page">
+    <div class="auth-bg">
+      <div class="auth-grid"></div>
+      <div class="auth-orb auth-orb--1"></div>
+      <div class="auth-orb auth-orb--2"></div>
+    </div>
+
+    <div class="auth-card">
+      <div class="auth-header">
+        <div class="auth-logo">
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+          </svg>
+        </div>
+        <h1 class="auth-title">重置密码</h1>
+        <p class="auth-subtitle">请输入您的邮箱以接收重置密码链接</p>
       </div>
-      
+
       <form @submit.prevent="handleResetPassword">
         <div class="form-group">
           <label class="form-label">邮箱地址</label>
-          <input 
-            type="email" 
-            class="form-input" 
-            placeholder="请输入注册时使用的邮箱" 
-            v-model="resetForm.email"
-            required
-          >
+          <input type="email" class="form-input" placeholder="请输入注册时使用的邮箱" v-model="resetForm.email" required>
         </div>
-        
-        <button type="submit" class="btn btn-primary btn-reset-password" :disabled="loading">
+
+        <button type="submit" class="btn btn-primary btn-block" :disabled="loading">
           <span v-if="!loading">发送重置链接</span>
           <span v-else>发送中...</span>
         </button>
-        
-        <div v-if="errorMessage" class="error-message">
-          {{ errorMessage }}
-        </div>
-        
-        <div v-if="successMessage" class="success-message">
-          {{ successMessage }}
-        </div>
+
+        <div v-if="errorMessage" class="alert alert-error">{{ errorMessage }}</div>
+        <div v-if="successMessage" class="alert alert-success">{{ successMessage }}</div>
       </form>
-      
-      <div class="back-to-login">
-        <router-link to="/" class="back-link">← 返回登录</router-link>
+
+      <div class="auth-footer">
+        <router-link to="/" class="auth-link">&larr; 返回登录</router-link>
       </div>
     </div>
   </div>
@@ -45,181 +44,91 @@ export default {
   name: 'ResetPassword',
   data() {
     return {
-      resetForm: {
-        email: ''
-      },
+      resetForm: { email: '' },
       loading: false,
       errorMessage: '',
       successMessage: ''
-    };
+    }
   },
   methods: {
     async handleResetPassword() {
-      // 重置消息
-      this.errorMessage = '';
-      this.successMessage = '';
-      
-      this.loading = true;
-      
+      this.errorMessage = ''
+      this.successMessage = ''
+      this.loading = true
       try {
         const response = await fetch('/api/users/reset-password', {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            email: this.resetForm.email
-          })
-        });
-        
-        const data = await response.json();
-        
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: this.resetForm.email })
+        })
+        const data = await response.json()
         if (response.ok) {
-          // 发送成功
-          this.successMessage = '重置密码链接已发送至您的邮箱，请查收';
+          this.successMessage = '重置密码链接已发送至您的邮箱，请查收'
         } else {
-          // 发送失败
-          this.errorMessage = data.detail || '发送重置链接失败，请稍后重试';
+          this.errorMessage = data.detail || '发送重置链接失败，请稍后重试'
         }
       } catch (error) {
-        console.error('Reset password failed:', error);
-        this.errorMessage = '网络错误，请稍后重试';
+        this.errorMessage = '网络错误，请稍后重试'
       } finally {
-        this.loading = false;
+        this.loading = false
       }
     }
   }
-};
+}
 </script>
 
 <style scoped>
-.reset-password-container {
+.auth-page {
   min-height: 100vh;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: var(--bg-primary);
   position: relative;
   overflow: hidden;
-  width: 100%;
-  height: 100vh;
-  margin: 0;
-  padding: 0;
 }
 
-.reset-password-container::before {
-  content: '';
-  position: absolute;
-  width: 300%;
-  height: 100%;
-  top: auto;
-  bottom: 0;
-  left: 0;
-  background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 320"><path fill="white" fill-opacity="0.1" d="M0,128L48,138.7C96,149,192,171,288,170.7C384,171,480,149,576,160C672,171,768,213,864,213.3C960,213,1056,171,1152,149.3C1248,128,1344,128,1392,128L1440,128L1440,320L1392,320C1344,320,1248,320,1152,320C1056,320,960,320,864,320C768,320,672,320,576,320C480,320,384,320,288,320C192,320,96,320,48,320L0,320Z"></path></svg>') repeat-x bottom;
-  background-size: 50% 100%;
-  animation: wave 15s infinite linear;
-}
+.auth-bg { position: absolute; inset: 0; z-index: 0; overflow: hidden; }
 
-@keyframes wave {
-  0% { transform: translateX(0); }
-  100% { transform: translateX(-25%); }
+.auth-grid {
+  position: absolute; inset: 0;
+  background-image: linear-gradient(var(--border-subtle) 1px, transparent 1px), linear-gradient(90deg, var(--border-subtle) 1px, transparent 1px);
+  background-size: 60px 60px; opacity: 0.5;
+  animation: gridScroll 20s linear infinite;
 }
+[data-variant="jade"] .auth-grid { opacity: 0.15; animation: none; }
 
-.reset-password-card {
-  background: white;
-  border-radius: 20px;
-  box-shadow: 0 15px 50px rgba(0, 0, 0, 0.15);
-  width: 100%;
-  max-width: 600px;
-  padding: 3rem;
-  position: relative;
-  z-index: 1;
-  animation: slideUp 0.5s ease;
-}
+.auth-orb { position: absolute; border-radius: 50%; filter: blur(80px); opacity: 0.15; }
+.auth-orb--1 { width: 400px; height: 400px; top: -100px; right: -100px; background: var(--accent-primary); animation: orbFloat 12s ease-in-out infinite; }
+.auth-orb--2 { width: 300px; height: 300px; bottom: -50px; left: -50px; background: var(--accent-secondary); animation: orbFloat 15s ease-in-out infinite reverse; }
+[data-variant="jade"] .auth-orb { opacity: 0.08; }
 
-.reset-password-header {
-  text-align: center;
-  margin-bottom: 2rem;
-}
+@keyframes orbFloat { 0%, 100% { transform: translate(0,0) scale(1); } 33% { transform: translate(30px,-20px) scale(1.05); } 66% { transform: translate(-20px,15px) scale(0.95); } }
+@keyframes gridScroll { from { transform: translate(0,0); } to { transform: translate(60px,60px); } }
 
-.reset-password-logo {
-  width: 80px;
-  height: 80px;
-  margin: 0 auto 1rem;
-  background: linear-gradient(135deg, #4A90E2, #764ba2);
-  border-radius: 20px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: white;
-  font-size: 2rem;
-  font-weight: bold;
+.auth-card {
+  position: relative; z-index: 1; width: 100%; max-width: 440px;
+  padding: var(--space-2xl); background: var(--bg-card);
+  border: 1px solid var(--border-subtle); border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-lg); animation: fadeInUp 0.5s ease;
 }
+[data-variant="jade"] .auth-card { background: var(--glass-bg); backdrop-filter: blur(16px); border: 1px solid var(--glass-border); }
 
-.reset-password-title {
-  font-size: 1.8rem;
-  color: #2C3E50;
-  margin-bottom: 0.5rem;
-}
+.auth-header { text-align: center; margin-bottom: var(--space-xl); }
+.auth-logo { width: 56px; height: 56px; margin: 0 auto var(--space-md); display: flex; align-items: center; justify-content: center; background: var(--accent-primary); color: var(--text-inverse); border-radius: var(--radius-md); }
+[data-variant="jade"] .auth-logo { border-radius: var(--radius-lg); }
+.auth-title { font-family: var(--font-display); font-size: 1.6rem; font-weight: 700; color: var(--text-primary); margin-bottom: var(--space-xs); }
+.auth-subtitle { color: var(--text-secondary); font-size: 0.9rem; }
 
-.reset-password-subtitle {
-  color: #6c757d;
-  font-size: 0.95rem;
-}
+.btn-block { width: 100%; padding: 12px; font-size: 0.95rem; font-weight: 600; }
 
-.btn-reset-password {
-  width: 100%;
-  padding: 0.875rem;
-  background: linear-gradient(135deg, #4A90E2, #764ba2);
-  color: white;
-  border: none;
-  border-radius: 10px;
-  font-size: 1rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.3s ease;
-}
+.alert { margin-top: var(--space-md); padding: 10px 14px; border-radius: var(--radius-md); font-size: 0.85rem; text-align: center; }
+.alert-error { background: rgba(207,34,46,0.08); color: var(--accent-danger); border: 1px solid rgba(207,34,46,0.15); }
+.alert-success { background: rgba(26,127,55,0.08); color: var(--accent-success); border: 1px solid rgba(26,127,55,0.15); }
 
-.btn-reset-password:hover:not(:disabled) {
-  transform: translateY(-2px);
-  box-shadow: 0 10px 30px rgba(74, 144, 226, 0.3);
-}
+.auth-footer { text-align: center; margin-top: var(--space-lg); }
+.auth-link { color: var(--accent-primary); text-decoration: none; font-size: 0.875rem; }
+.auth-link:hover { text-decoration: underline; }
 
-.btn-reset-password:disabled {
-  opacity: 0.7;
-  cursor: not-allowed;
-}
-
-.error-message {
-  color: #D9534F;
-  text-align: center;
-  margin-top: 1rem;
-  padding: 0.5rem;
-  background-color: rgba(217, 83, 79, 0.1);
-  border-radius: 5px;
-}
-
-.success-message {
-  color: #5CB85C;
-  text-align: center;
-  margin-top: 1rem;
-  padding: 0.5rem;
-  background-color: rgba(92, 184, 92, 0.1);
-  border-radius: 5px;
-}
-
-.back-to-login {
-  text-align: center;
-  margin-top: 1.5rem;
-}
-
-.back-link {
-  color: #4A90E2;
-  text-decoration: none;
-  font-size: 0.9rem;
-}
-
-.back-link:hover {
-  text-decoration: underline;
-}
+@media (max-width: 480px) { .auth-card { margin: var(--space-md); padding: var(--space-lg); } }
 </style>

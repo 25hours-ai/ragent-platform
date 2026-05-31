@@ -6,6 +6,8 @@ An intelligent conversational platform built on RAG (Retrieval-Augmented Generat
 ## Main Features
 
 - **Knowledge Base Management**: Supports uploading multiple document formats (txt, pdf, docx, etc.), with automatic text parsing and vectorization processing
+- **Hierarchy-Aware Chunking**: Intelligently splits structured documents (e.g., prospectuses) by title hierarchy (Chapter → Section → Subsection → Item), preserving semantic integrity instead of brute-force character splitting
+- **Chapter Metadata Filtering**: Automatically extracts chapter keywords from user queries (e.g., "risk factors", "business and technology") to prioritize retrieval within relevant chapters, significantly improving retrieval precision
 - **Intelligent Q&A**: Based on RAG technology, combining large language models and vector retrieval to provide accurate knowledge-based answers
 - **Agent Enhancement**: Multi-turn dialogue and complex task processing through Agent technology
 - **Conversation History Management**: Records and manages user conversation history, supporting search and review
@@ -42,7 +44,7 @@ RAGent-Platform/
 │   │   ├── core/             # Core configurations and functions
 │   │   ├── graph_rag/        # Graph structure RAG implementation
 │   │   ├── models/           # Data models
-│   │   ├── rag/              # RAG core functionality
+│   │   ├── rag/              # RAG core functionality (hierarchy-aware chunking, chapter metadata filtering, hybrid retrieval)
 │   │   ├── schemas/          # Request and response models
 │   │   └── services/         # Service layer
 │   ├── scripts/              # Startup and auxiliary scripts
@@ -67,7 +69,7 @@ RAGent-Platform/
 └── README.en.md              # English documentation
 ```
 
-The backend is built with Python + FastAPI, using SQLite as the database and integrating Chroma vector database for knowledge storage and retrieval. The frontend is built with Vue3 + Vite for a modern user interface. The overall architecture follows RAG principles, supporting document upload, knowledge base construction, semantic retrieval, and intelligent Q&A.
+The backend is built with Python + FastAPI, using SQLite as the database and integrating Chroma or Milvus vector databases for knowledge storage and retrieval. The frontend is built with Vue3 + Vite for a modern user interface. The overall architecture follows RAG principles, supporting document upload, knowledge base construction, hierarchy-aware chunking, chapter metadata filtering retrieval, and intelligent Q&A.
 
 #### Installation
 
@@ -140,7 +142,9 @@ The backend is built with Python + FastAPI, using SQLite as the database and int
 
 1.  Based on RAG + Agent technology, providing more accurate Q&A capabilities
 2.  Supports uploading and processing of multiple document formats (txt, pdf, docx, etc.)
-3.  Provides an intuitive and easy-to-use Web management interface
-4.  Supports multi-user system and permission management
-5.  Modular design, easy to extend and customize
-6.  Supports integration with multiple large language models (DeepSeek, Ollama, Qwen, Kimi, GLM-4.5, etc.)
+3.  **Hierarchy-Aware Chunking**: Intelligently splits structured documents by title hierarchy, with chunks carrying chapter/section metadata for higher retrieval precision
+4.  **Chapter Metadata Filtering**: Automatically identifies chapter keywords in queries, prioritizes retrieval within relevant chapters, then supplements with unfiltered results
+5.  Provides an intuitive and easy-to-use Web management interface
+6.  Supports multi-user system and permission management
+7.  Modular design, easy to extend and customize
+8.  Supports integration with multiple large language models (DeepSeek, Ollama, Qwen, Kimi, GLM-4.5, etc.)

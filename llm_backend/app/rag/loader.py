@@ -42,21 +42,23 @@ def load_all_pdfs(pdf_dir: Path = None) -> List[Document]:
 
 def load_all_txts(txt_dir: Path = None) -> List[Document]:
     """
-    加载所有TXT文件，从文件的前几行中提取元数据信息
+    加载所有 TXT/MD 文件，从文件的前几行中提取元数据信息
     """
     if txt_dir is None:
         from app.core.settings import settings
         txt_dir = Path(settings.PDF_TXT_FILE_ROOT)
     
     if not txt_dir.exists():
-        raise FileNotFoundError(f"TXT目录不存在: {txt_dir}")
+        raise FileNotFoundError(f"TXT/MD目录不存在: {txt_dir}")
     
-    logger.info(f"开始加载TXT文件: {txt_dir}")
+    logger.info(f"开始加载 TXT/MD 文件: {txt_dir}")
     documents = []
     success_count = 0
     error_count = 0
     
-    for txt_file in txt_dir.glob("**/*.txt"):
+    # 同时匹配 .txt 和 .md 文件
+    all_files = list(txt_dir.glob("**/*.txt")) + list(txt_dir.glob("**/*.md"))
+    for txt_file in all_files:
         try:
             with open(txt_file, 'r', encoding='utf-8') as f:
                 content = f.read().strip()
@@ -114,13 +116,13 @@ def load_all_txts(txt_dir: Path = None) -> List[Document]:
             
             # 每处理10个文件记录一次进度
             if success_count % 10 == 0:
-                logger.info(f"已处理 {success_count} 个 TXT 文件")
+                logger.info(f"已处理 {success_count} 个文件")
                 
         except Exception as e:
             logger.error(f"读取文件失败: {txt_file}, 错误: {e}")
             error_count += 1
 
-    logger.info(f"TXT 文件加载完成，成功: {success_count}, 失败: {error_count}, 总计: {len(documents)} 个文档")
+    logger.info(f"TXT/MD 文件加载完成，成功: {success_count}, 失败: {error_count}, 总计: {len(documents)} 个文档")
     return documents
 
 

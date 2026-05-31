@@ -30,16 +30,16 @@ class VectorStore:
         
         # 使用工厂模式创建向量数据库实例
         self.vector_store = VectorStoreFactory.create_vector_store(embedding_provider)
-        
+
         vector_store_type = type(self.vector_store).__name__
         logger.info(f"Vector store initialized: {vector_store_type}")
-        
-        # 添加更多关于向量存储的信息
-        logger.info(f"Vector store type info: {str(type(self.vector_store)).lower()}")
-        
+
+        # 初始化混合检索引擎
+        self.hybrid_search_engine = HybridSearchEngine()
+
         # 检查是否支持过滤功能
         supports_filter = (
-            hasattr(self.vector_store, '_filter') or 
+            hasattr(self.vector_store, '_filter') or
             'milvus' in str(type(self.vector_store)).lower() or
             'chroma' in str(type(self.vector_store)).lower()
         )
@@ -227,6 +227,52 @@ class VectorStore:
                 # 最后的回退方案：返回空列表而不是抛出异常
                 return []
 
+    def _build_milvus_filter_expr(self, filter: Dict[str, Any]) -> Optional[str]:
+        """将 MongoDB 风格的 filter 转换为 Milvus 表达式"""
+        if not filter:
+            return None
+
+        # 处理 $or 条件
+        if '$or' in filter:
+            or_parts = []
+            for sub_filter in filter['$or']:
+                expr = self._build_milvus_filter_expr(sub_filter)
+                if expr:
+                    or_parts.append(expr)
+            if or_parts:
+                return "(" + " or ".join(or_parts) + ")"
+            return None
+
+        # 处理 $and 条件
+        if '$and' in filter:
+            and_parts = []
+            for sub_filter in filter['$and']:
+                expr = self._build_milvus_filter_expr(sub_filter)
+                if expr:
+                    and_parts.append(expr)
+            if and_parts:
+                return "(" + " and ".join(and_parts) + ")"
+            return None
+
+        # 处理普通字段
+        for key, value in filter.items():
+            if key in ['$or', '$and']:
+                continue
+
+            if isinstance(value, dict):
+                if '$regex' in value:
+                    pattern = value['$regex']
+                    return f"{key} like '%{pattern}%'"
+                if '$eq' in value:
+                    return f"{key} == '{value['$eq']}'"
+                if '$in' in value:
+                    in_parts = [f"{key} == '{v}'" for v in value['$in']]
+                    return "(" + " or ".join(in_parts) + ")"
+            else:
+                return f"{key} == '{value}'"
+
+        return None
+
     def similarity_search_with_metadata_filter(self, query: str, filter: Dict[str, Any], k: int = 10, search_params: Optional[Dict[str, Any]] = None) -> List[Document]:
         """
         执行带元数据过滤的相似性搜索
@@ -258,51 +304,37 @@ class VectorStore:
                     
                     # 构建Milvus兼容的表达式
                     try:
-                        # 尝试使用expr参数（Milvus SDK推荐的方式）
-                        # 对于简单的company_name过滤，构建对应的expr表达式
-                        if 'company_name' in filter:
-                            company_value = filter['company_name']
-                            if isinstance(company_value, dict) and '$regex' in company_value:
-                                # 处理正则表达式过滤
-                                pattern = company_value['$regex']
-                                # 使用Milvus支持的like操作符替代contains函数
-                                results = self.vector_store.similarity_search(
-                                    query, 
-                                    k=k,
-                                    expr=f"company_name like '%{pattern}%'",
-                                    ef=ef_value  # 直接传递ef参数而不是search_params
-                                )
-                            else:
-                                # 处理精确匹配
-                                results = self.vector_store.similarity_search(
-                                    query, 
-                                    k=k,
-                                    expr=f"company_name == '{company_value}'",
-                                    ef=ef_value  # 直接传递ef参数而不是search_params
-                                )
+                        # 尝试使用 _build_milvus_filter_expr 转换过滤条件
+                        milvus_expr = self._build_milvus_filter_expr(filter)
+                        if milvus_expr:
+                            logger.info(f"Milvus 过滤表达式: {milvus_expr}")
+                            results = self.vector_store.similarity_search(
+                                query,
+                                k=k,
+                                expr=milvus_expr,
+                                ef=ef_value
+                            )
                         else:
-                            # 对于其他过滤条件，使用手动过滤方式
-                            logger.info("复杂过滤条件，使用手动过滤方式")
-                            initial_k = max(k * 10, 50)  # 至少50个结果用于过滤
-                            # 确保ef值足够大以满足Milvus要求
+                            # 转换失败，使用手动过滤
+                            logger.info("无法转换过滤条件为Milvus表达式，使用手动过滤")
+                            initial_k = max(k * 10, 50)
                             initial_ef = max(initial_k * 2, 32, ef_value)
                             results = self.vector_store.similarity_search(
-                                query, 
+                                query,
                                 k=initial_k,
-                                ef=initial_ef  # 使用足够大的ef值
+                                ef=initial_ef
                             )
                             results = [doc for doc in results if self._match_metadata_filter(doc.metadata, filter)]
-                            results = results[:k]  # 截取需要的数量
+                            results = results[:k]
                     except Exception as expr_e:
-                        logger.warning(f"使用expr参数失败: {expr_e}，回退到手动过滤")
+                        logger.warning(f"使用Milvus表达式失败: {expr_e}，回退到手动过滤")
                         # 回退方案：先进行普通搜索再手动过滤
-                        initial_k = max(k * 10, 50)  # 至少50个结果用于过滤
-                        # 确保ef值足够大以满足Milvus要求
+                        initial_k = max(k * 10, 50)
                         initial_ef = max(initial_k * 2, 32, ef_value)
                         all_results = self.vector_store.similarity_search(
                             query, 
                             k=initial_k,
-                            ef=initial_ef  # 使用足够大的ef值
+                            ef=initial_ef
                         )
                         results = [doc for doc in all_results if self._match_metadata_filter(doc.metadata, filter)]
                         results = results[:k]  # 截取需要的数量

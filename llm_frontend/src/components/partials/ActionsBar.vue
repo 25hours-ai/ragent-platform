@@ -1,18 +1,21 @@
 <template>
   <div class="actions-bar">
     <div class="search-box">
-      <input 
-        type="text" 
+      <input
+        type="text"
         :value="searchQuery"
         @input="$emit('update:searchQuery', $event.target.value)"
-        placeholder="搜索知识库..." 
+        placeholder="搜索知识库..."
         class="search-input"
         @keyup.enter="handleSearch"
       >
-      <button class="search-btn" @click="handleSearch">🔍</button>
+      <button class="search-btn" @click="handleSearch">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      </button>
     </div>
     <button class="btn btn-primary" @click="handleUploadClick">
-      <span>+</span> 上传文档
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      上传文档
     </button>
   </div>
 </template>
@@ -20,22 +23,13 @@
 <script>
 export default {
   name: 'ActionsBar',
-  props: {
-    searchQuery: {
-      type: String,
-      default: ''
-    }
-  },
+  props: { searchQuery: { type: String, default: '' } },
   emits: ['search', 'uploadClick'],
   methods: {
-    handleSearch() {
-      this.$emit('search');
-    },
-    handleUploadClick() {
-      this.$emit('uploadClick');
-    }
+    handleSearch() { this.$emit('search') },
+    handleUploadClick() { this.$emit('uploadClick') }
   }
-};
+}
 </script>
 
 <style scoped>
@@ -43,8 +37,8 @@ export default {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 30px;
-  gap: 20px;
+  margin-bottom: var(--space-xl);
+  gap: var(--space-md);
 }
 
 .search-box {
@@ -55,61 +49,35 @@ export default {
 
 .search-input {
   flex: 1;
-  padding: 12px 15px;
-  border: 1px solid #e1e5e9;
-  border-radius: 8px 0 0 8px;
-  font-size: 1rem;
+  padding: 10px 14px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md) 0 0 var(--radius-md);
+  font-size: 0.9rem;
+  font-family: var(--font-body);
   outline: none;
+  background: var(--bg-input);
+  color: var(--text-primary);
+  transition: border-color var(--transition-fast);
 }
-
-.search-input:focus {
-  border-color: #4A90E2;
-}
+.search-input:focus { border-color: var(--accent-primary); }
+.search-input::placeholder { color: var(--text-muted); }
 
 .search-btn {
-  padding: 12px 20px;
-  border: 1px solid #e1e5e9;
+  padding: 10px 16px;
+  border: 1px solid var(--border-color);
   border-left: none;
-  border-radius: 0 8px 8px 0;
-  background: #f8f9fa;
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  background: var(--bg-tertiary);
   cursor: pointer;
-  transition: background 0.3s ease;
-}
-
-.search-btn:hover {
-  background: #e9ecef;
-}
-
-.btn {
-  padding: 12px 20px;
-  border-radius: 8px;
-  border: none;
-  cursor: pointer;
-  font-size: 1rem;
-  font-weight: 500;
-  transition: all 0.3s ease;
-  display: inline-flex;
+  color: var(--text-secondary);
+  transition: all var(--transition-fast);
+  display: flex;
   align-items: center;
-  gap: 8px;
 }
-
-.btn-primary {
-  background: #1976d2;
-  color: white;
-}
-
-.btn-primary:hover {
-  background: #1565c0;
-}
+.search-btn:hover { background: var(--border-color); color: var(--text-primary); }
 
 @media (max-width: 768px) {
-  .actions-bar {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  
-  .search-box {
-    max-width: none;
-  }
+  .actions-bar { flex-direction: column; align-items: stretch; }
+  .search-box { max-width: none; }
 }
 </style>

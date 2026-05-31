@@ -17,13 +17,15 @@ logging.getLogger('sqlalchemy.engine').setLevel(logging.WARNING)
 
 # 创建异步引擎，用于处理数据库连接
 # echo=False: 关闭 SQLAlchemy 的 SQL 日志输出
-# pool_pre_ping=True: 在每次从连接池获取连接时，先发送一个 SQL 语句测试连接是否仍然有效
+# pool_pre_ping=False: asyncmy/aiomysql 的 ping() 与 SQLAlchemy 2.0 不兼容，关闭预检
+# pool_recycle=3600: 每小时回收连接，避免 MySQL 8小时断连问题
 # pool_size=5: 连接池中保持的空闲连接数
 # max_overflow=10: 连接池中允许的最大溢出连接数
 engine = create_async_engine(
     settings.DATABASE_URL,
     echo=False,
-    pool_pre_ping=True,
+    pool_pre_ping=False,
+    pool_recycle=3600,
     pool_size=5,
     max_overflow=10
 )

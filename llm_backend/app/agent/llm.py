@@ -2,6 +2,7 @@ import os
 from langchain_community.llms import Ollama
 from langchain_openai import ChatOpenAI
 from app.core.logger import get_logger
+from app.core.langfuse_integration import get_langchain_callback
 
 logger = get_logger(__name__)
 
@@ -25,7 +26,8 @@ def get_llm():
                     model=zhipu_model,
                     openai_api_key=zhipu_api_key,
                     openai_api_base=zhipu_base_url,
-                    temperature=0.7
+                    temperature=0.7,
+                    callbacks=get_langchain_callback()
                 )
             else:
                 logger.warning("ZHIPU_API_KEY not found, falling back to Ollama")
@@ -43,7 +45,8 @@ def get_llm():
                     model=moonshot_model,
                     openai_api_key=moonshot_api_key,
                     openai_api_base=moonshot_base_url,
-                    temperature=0.7
+                    temperature=0.7,
+                    callbacks=get_langchain_callback()
                 )
             else:
                 logger.warning("MOONSHOT_API_KEY not found, falling back to Ollama")
@@ -61,7 +64,8 @@ def get_llm():
                     model=dashscope_model,
                     openai_api_key=dashscope_api_key,
                     openai_api_base=dashscope_base_url,
-                    temperature=0.7
+                    temperature=0.7,
+                    callbacks=get_langchain_callback()
                 )
             else:
                 logger.warning("DASHSCOPE_API_KEY not found, falling back to Ollama")
@@ -79,7 +83,8 @@ def get_llm():
                     model=deepseek_model,
                     openai_api_key=deepseek_api_key,
                     openai_api_base=deepseek_base_url,
-                    temperature=0.7
+                    temperature=0.7,
+                    callbacks=get_langchain_callback()
                 )
             else:
                 logger.warning("DEEPSEEK_API_KEY not found, falling back to Ollama")
@@ -88,14 +93,14 @@ def get_llm():
         # 默认使用Ollama
         ollama_model = os.getenv("OLLAMA_CHAT_MODEL", "qwen3:1.7b")
         logger.info(f"Using Ollama LLM with model: {ollama_model}")
-        return Ollama(model=ollama_model)
+        return Ollama(model=ollama_model, callbacks=get_langchain_callback())
     except Exception as e:
         logger.error(f"Failed to initialize LLM: {e}")
         # 如果所有方法都失败，返回一个基本的Ollama实例
         try:
             fallback_model = os.getenv("OLLAMA_CHAT_MODEL", "qwen3:1.7b")
             logger.info(f"Falling back to Ollama with model: {fallback_model}")
-            return Ollama(model=fallback_model)
+            return Ollama(model=fallback_model, callbacks=get_langchain_callback())
         except:
             logger.error("Failed to initialize fallback LLM")
             raise

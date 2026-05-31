@@ -148,40 +148,471 @@ def parse_pdf_smart(
 
 def _parse_with_pymupdf(pdf_path: str, output_dir: Path, start_time: float) -> MineruParseResult:
     """
-    使用 PyMuPDF 解析原生 PDF（快速）
+    使用 PyMuPDF 解析原生 PDF（快速），保留章节标题结构
+
+    策略：
+    1. 提取 PDF 书签（TOC）作为标题锚点
+    2. 逐页按文本 span 提取，检测字体大小确定标题
+    3. 标题单独一行输出，确保层级感知切分器能正确识别
     """
     import fitz
-    
+    import re
+    from collections import Counter
+
+    # 标题正则（仅用于字号正常时的高置信度模式匹配，字号检测优先）
+    _HEADING_CHAPTER_RE = re.compile(r'^第[一二三四五六七八九十百千]+[章篇部]\s+')
+    _HEADING_SECTION_RE = re.compile(r'^第[一二三四五六七八九十百千]+节\s+')
+
+    # 清洗目录行中的省略号和页码：如 "第五章  发行人基本情况............ 34" → "第五章  发行人基本情况"
+    _TOC_CLEAN_RE = re.compile(r'[.。…]{3,}\s*\d*\s*$')
+
+    def _clean_heading(text: str) -> str:
+        """清洗标题文本，移除目录页的省略号和页码"""
+        return _TOC_CLEAN_RE.sub('', text).strip()
+
+    def _merge_lines(lines: list) -> str:
+        """合并多行为完整段落文本，自动处理跨行断字（中文连字，英文加空格）"""
+        if not lines:
+            return ""
+        result = lines[0]
+        for i in range(1, len(lines)):
+            prev = lines[i - 1][-1] if lines[i - 1] else ''
+            curr = lines[i][0] if lines[i] else ''
+            # 判断是否需要加空格：如果上一行末尾和当前行开头都是英文字母
+            if prev.isascii() and curr.isascii() and prev.isalpha() and curr.isalpha():
+                result += ' ' + lines[i]
+            else:
+                result += lines[i]
+        return result
+
+    def _flush_para(para_lines: list, counter: int, skip_marker: bool = False) -> tuple:
+        """flush 当前段落，生成带段落序号的 markdown 块
+
+        段落格式: \n\n<!-- ¶{counter} -->\n{合并文本}\n\n
+        HTML 注释标记在渲染时不可见，但方便按段落切分和追踪。
+        注意：形如 '一、' / '（一）' 的标题行也通过此函数输出（视为有编号的段落入口）。
+
+        Args:
+            skip_marker: 为 True 时不添加段落序号标记（用于目录区域）
+
+        Returns:
+            (content_str, new_counter): 输出内容与更新后的计数器
+        """
+        if not para_lines:
+            return "", counter
+        if not skip_marker:
+            counter += 1
+        merged = _merge_lines(para_lines)
+        if skip_marker:
+            result = f"\n\n{merged}\n\n"
+        else:
+            result = f"\n\n<!-- ¶{counter} -->\n{merged}\n\n"
+        return result, counter
+
+    def _parse_table_block(block: str) -> tuple:
+        """解析 markdown 表格块，返回 (header, separator, data_rows)
+        header: '列1|列2|...' (无外侧 |)
+        separator: '---|---|---'
+        data_rows: ['单元格1|单元格2|...', ...]
+        """
+        lines = [l.strip() for l in block.strip().split('\n') if l.strip()]
+        if len(lines) < 2:
+            return None
+
+        # 去掉外侧 |
+        def _strip_outer(s):
+            if s.startswith('|'):
+                s = s[1:]
+            if s.endswith('|'):
+                s = s[:-1]
+            return s
+
+        header = _strip_outer(lines[0])
+        header_cols = len(header.split('|'))
+
+        # 找分隔行
+        sep_idx = -1
+        for i, line in enumerate(lines):
+            if re.match(r'^\|?\s*[-:]+(\s*\|\s*[-:]+)+\s*\|?\s*$', line):
+                sep_idx = i
+                break
+
+        if sep_idx == -1:
+            return None
+
+        sep = _strip_outer(lines[sep_idx])
+        data_rows = [_strip_outer(l) for l in lines[sep_idx + 1:] if _strip_outer(l)]
+        return header, sep, data_rows
+
+    def _is_unit_caption(header: str) -> bool:
+        """判断表头行是否为单位/金额标注（如 '单位：百万元'），而非真正的列名"""
+        h = header.strip().strip('|').strip()
+        # 只有当首列包含"单位"或"金额"且无明显列名特征时判定为单位行
+        first_col = h.split('|')[0].strip()
+        return ('单位' in first_col or '金额' in first_col) and len(first_col) < 20
+
+    def _build_table(header: str, data_rows: list) -> str:
+        """从表头和数据行构建完整的 markdown 表格"""
+        cols = len(header.split('|'))
+        sep = '|'.join(['---'] * cols)
+        lines = [f"| {header} |", f"| {sep} |"]
+        for row in data_rows:
+            lines.append(f"| {row} |")
+        return '\n'.join(lines)
+
+    def _merge_cross_page_tables(content: str) -> str:
+        """合并跨页表格：相邻的同列数表格视为同一表格的跨页延续
+        同时处理单位行误作表头的情况（如 '单位：百万元' 不应作为表头首行）
+        """
+        # 按 \n\n 分割内容块
+        blocks = re.split(r'(\n{2,})', content)
+        result = []
+        prev_table_data = None  # (header, data_rows) 上一个表格的结构
+
+        i = 0
+        while i < len(blocks):
+            block = blocks[i]
+            is_separator = re.match(r'^\n{2,}$', block)
+
+            if is_separator or not block.strip().startswith('|'):
+                # 非表格块：flush 上一个表格
+                if prev_table_data:
+                    result.append(_build_table(*prev_table_data))
+                    prev_table_data = None
+                result.append(block)
+                i += 1
+                continue
+
+            # 表格块
+            parsed = _parse_table_block(block)
+            if not parsed:
+                if prev_table_data:
+                    result.append(_build_table(*prev_table_data))
+                    prev_table_data = None
+                result.append(block)
+                i += 1
+                continue
+
+            header, sep, data_rows = parsed
+            header_cols = len(header.split('|'))
+
+            # 处理单位行误作表头
+            if _is_unit_caption(header) and data_rows:
+                header = data_rows[0]
+                data_rows = data_rows[1:]
+                header_cols = len(header.split('|'))
+
+            if prev_table_data:
+                prev_header, prev_rows = prev_table_data
+                prev_cols = len(prev_header.split('|'))
+                if header_cols == prev_cols and data_rows:
+                    # 跨页续表：跳过新表头，直接追加数据行
+                    prev_rows.extend(data_rows)
+                    i += 1
+                    continue
+                else:
+                    # 列数不匹配，flush 旧表，开始新表
+                    result.append(_build_table(*prev_table_data))
+
+            prev_table_data = (header, data_rows)
+            i += 1
+
+        # flush 最后一个表格
+        if prev_table_data:
+            result.append(_build_table(*prev_table_data))
+
+        return ''.join(result)
+
     try:
         doc = fitz.open(pdf_path)
-        content_parts = []
-        
+
+        # 1. 提取 PDF 书签（目录大纲）
+        toc = doc.get_toc()  # [[level, title, page_number(1-based)], ...]
+        # 按 page_number 索引，方便后续查找
+        toc_by_page = {}
+        for level, title, pn in toc:
+            toc_by_page.setdefault(pn, []).append((level, title))
+
+        # 2. 统计全文字体大小，确定正文字号
+        font_size_counter = Counter()
         for page_num in range(doc.page_count):
             page = doc[page_num]
-            text = page.get_text("text")
-            
-            # 尝试提取更丰富的文本块信息
-            blocks = page.get_text("blocks")
-            images = page.get_images()
-            
-            page_content = f"## 第 {page_num + 1} 页\n\n{text}"
-            content_parts.append(page_content)
-        
-        content = "\n\n---\n\n".join(content_parts)
+            for block in page.get_text("dict")["blocks"]:
+                if block["type"] != 0:
+                    continue
+                for line in block["lines"]:
+                    for span in line["spans"]:
+                        text = span["text"].strip()
+                        if text and len(text) > 5:
+                            font_size_counter[round(span["size"], 1)] += 1
+
+        body_font_size = font_size_counter.most_common(1)[0][0] if font_size_counter else 10.0
+
+        # 2.5 检测封面页：首页平均字号远大于正文 + 无章标题模式
+        _cover_pages = set()
+        if doc.page_count > 0:
+            page0 = doc[0]
+            cover_font_sum = 0.0
+            cover_font_count = 0
+            has_chapter_pattern = False
+            for block in page0.get_text("dict")["blocks"]:
+                if block["type"] != 0:
+                    continue
+                for line in block["lines"]:
+                    line_text = "".join(s["text"] for s in line["spans"]).strip()
+                    if _HEADING_CHAPTER_RE.match(line_text) or _HEADING_SECTION_RE.match(line_text):
+                        has_chapter_pattern = True
+                    for span in line["spans"]:
+                        if span["text"].strip():
+                            cover_font_sum += span["size"]
+                            cover_font_count += 1
+            if cover_font_count > 0:
+                avg_cover_font = cover_font_sum / cover_font_count
+                if avg_cover_font > body_font_size * 1.3 and not has_chapter_pattern:
+                    _cover_pages.add(0)  # page_num 0-indexed
+
+        # 3. 预扫描：统计页眉文本（出现频率极高的行 = 页眉/页脚）
+        header_counter = Counter()
+        for page_num in range(min(doc.page_count, 100)):  # 采样前100页
+            page = doc[page_num]
+            for block in page.get_text("dict")["blocks"]:
+                if block["type"] != 0:
+                    continue
+                for line in block["lines"]:
+                    line_text = "".join(s["text"] for s in line["spans"]).strip()
+                    if line_text and len(line_text) > 5:
+                        header_counter[line_text] += 1
+        # 出现超过 30% 采样页的行视为页眉/页脚
+        _page_headers = {t for t, c in header_counter.items() if c >= 30}
+
+        # 页码行正则：如 "1-1-i", "1-1-1", "第 1 页" 等
+        _PAGE_NUM_RE = re.compile(r'^[\d\-iIlLvVxXcC]+$')
+
+        # 4. 逐页提取，检测标题、提取表格、合并段落
+        content_parts = []
+        total_tables = 0
+        current_para_lines = []  # 段落状态跨 block 继承
+        prev_line_end = True      # 首行视为新段落起点
+        global_para_counter = 0   # 全文段落序号计数器
+        in_toc = True             # 前导目录区域标记，遇到首个章标题后置 False
+
+        for page_num in range(doc.page_count):
+            page = doc[page_num]
+            page_num_1based = page_num + 1
+
+            # 插入本页的书签标题（独立行，确保 splitter 正则能匹配）
+            for level, title in toc_by_page.get(page_num_1based, []):
+                clean_title = _clean_heading(title)
+                if clean_title:
+                    # 先 flush 当前段落（带段落序号）
+                    flushed, global_para_counter = _flush_para(current_para_lines, global_para_counter, skip_marker=in_toc)
+                    if flushed:
+                        content_parts.append(flushed)
+                    current_para_lines = []
+                    # 用 PDF 书签层级作为 # 数量
+                    content_parts.append(f"\n\n{'#' * level} {clean_title}\n\n")
+                    prev_line_end = True
+
+            # 提取本页表格区域（用于排除表格内文本的重复提取）
+            tables = None
+            try:
+                tables = page.find_tables()
+                table_bboxes = [t.bbox for t in tables.tables] if tables.tables else []
+            except Exception:
+                table_bboxes = []
+
+            # 辅助函数：判断 point 是否落在某个表格区域内
+            def _in_table(x: float, y: float) -> bool:
+                for bx0, by0, bx1, by1 in table_bboxes:
+                    if bx0 - 2 <= x <= bx1 + 2 and by0 - 2 <= y <= by1 + 2:
+                        return True
+                return False
+
+            # 收集本页所有内容元素（表格 + 文本块），按 y 坐标排序后交错输出
+            page_elements = []  # [(y_top, type, data), ...]
+
+            # 收集表格元素
+            if tables and table_bboxes:
+                try:
+                    for tbl in tables.tables:
+                        md_table = tbl.to_markdown()
+                        if md_table and md_table.strip():
+                            total_tables += 1
+                            # 用表格 bbox 的 top 坐标排序
+                            page_elements.append((tbl.bbox[1], "table", md_table.strip()))
+                except Exception:
+                    pass
+
+            # 收集文本块元素
+            for block in page.get_text("dict")["blocks"]:
+                if block["type"] != 0:  # 跳过图片块
+                    continue
+
+                # 如果整个 block 在表格区域内，跳过（已由表格提取处理）
+                block_bbox = block["bbox"]
+                if _in_table((block_bbox[0] + block_bbox[2]) / 2, (block_bbox[1] + block_bbox[3]) / 2):
+                    continue
+
+                # 收集该 block 中不在表格内的行
+                block_lines = []
+                for line in block["lines"]:
+                    line_y = (line["bbox"][1] + line["bbox"][3]) / 2
+                    line_x = (line["bbox"][0] + line["bbox"][2]) / 2
+                    if _in_table(line_x, line_y):
+                        continue
+                    block_lines.append(line)
+
+                if block_lines:
+                    # 用 block 的 top 坐标排序
+                    page_elements.append((block_bbox[1], "text", block_lines))
+
+            # 按 y 坐标从上到下排序
+            page_elements.sort(key=lambda e: e[0])
+
+            # 按排序顺序输出（每页去重，避免封面上重复行）
+            _seen_page_lines = set()
+            for _, elem_type, elem_data in page_elements:
+                if elem_type == "table":
+                    # flush 当前段落（带段落序号），再输出表格
+                    flushed, global_para_counter = _flush_para(current_para_lines, global_para_counter, skip_marker=in_toc)
+                    if flushed:
+                        content_parts.append(flushed)
+                    current_para_lines = []
+                    content_parts.append(f"\n\n{elem_data}\n\n")
+                    prev_line_end = True
+                else:
+                    # elem_data 是 line 列表
+                    for line in elem_data:
+                        spans_text = []
+                        max_font_size = 0.0
+                        all_bold = True
+                        for span in line["spans"]:
+                            t = span["text"]
+                            spans_text.append(t)
+                            fs = round(span["size"], 1)
+                            if t.strip():
+                                max_font_size = max(max_font_size, fs)
+                                is_bold = bool(span.get("flags", 0) & (1 << 4))
+                                if not is_bold:
+                                    all_bold = False
+
+                        line_text = "".join(spans_text).strip()
+                        if not line_text:
+                            continue
+
+                        # 过滤页眉/页脚
+                        if line_text in _page_headers or _PAGE_NUM_RE.match(line_text):
+                            continue
+
+                        # 清洗目录行的省略号和页码
+                        line_text = _clean_heading(line_text)
+                        if not line_text:
+                            continue
+
+                        # 同页去重（避免封面上同一行出现多次）
+                        if line_text in _seen_page_lines:
+                            continue
+                        _seen_page_lines.add(line_text)
+
+                        # 标题检测逻辑
+                        # 优先级：特定模式（第X章/第X节）> 字号 > 加粗
+                        is_heading = False
+                        heading_level = 0
+
+                        font_ratio = max_font_size / body_font_size if body_font_size > 0 else 1.0
+
+                        # (a) "第X章" / "第X节" 始终是标题（结构模式优先）
+                        if _HEADING_CHAPTER_RE.match(line_text):
+                            is_heading = True
+                            heading_level = 1
+                        elif _HEADING_SECTION_RE.match(line_text):
+                            is_heading = True
+                            heading_level = 2
+
+                        # 封面页跳过字号和加粗检测，避免所有大字都被误判为标题
+                        elif page_num not in _cover_pages:
+                            # (b) 字号显著大于正文 → 标题
+                            if font_ratio >= 1.3 and len(line_text) < 80:
+                                is_heading = True
+                                if font_ratio >= 1.6:
+                                    heading_level = 1
+                                elif font_ratio >= 1.4:
+                                    heading_level = 2
+                                else:
+                                    heading_level = 3
+
+                            # (c) 加粗短行 → 标题（如 "一、xxx" 加粗样式）
+                            elif all_bold and font_ratio >= 1.0 and len(line_text) < 60:
+                                is_heading = True
+                                heading_level = 3
+
+                        if is_heading and heading_level > 0:
+                            # 遇到首个章标题时，标记离开目录区域
+                            if in_toc and heading_level == 1:
+                                in_toc = False
+
+                            # 先把当前段落 flush（带段落序号，目录区域不加标记）
+                            flushed, global_para_counter = _flush_para(
+                                current_para_lines, global_para_counter,
+                                skip_marker=in_toc
+                            )
+                            if flushed:
+                                content_parts.append(flushed)
+                            current_para_lines = []
+                            # 标题独立成行，加 # 前缀标记层级
+                            content_parts.append(f"\n\n{'#' * heading_level} {line_text}\n\n")
+                            prev_line_end = True  # 标题后新起段落
+                        else:
+                            # 段落合并逻辑：
+                            # 如果当前行是标题格式开头（如 "（一）"、"1."）或上一行以句末标点结尾，
+                            # 则开始新段落；否则续接上一行
+                            is_para_start = (
+                                not current_para_lines  # 空段落，首行
+                                or re.match(r'^[（(]\s*[一二三四五六七八九十\d]+\s*[）)]', line_text)  # （一）开头
+                                or re.match(r'^(?<!\d)\d{1,2}[、.．]\s+\S', line_text)  # 1、开头（仅整数编号）
+                                or prev_line_end  # 上一行以句末标点结尾
+                            )
+
+                            if is_para_start:
+                                if current_para_lines:
+                                    flushed, global_para_counter = _flush_para(current_para_lines, global_para_counter, skip_marker=in_toc)
+                                    if flushed:
+                                        content_parts.append(flushed)
+                                current_para_lines = [line_text]
+                            else:
+                                current_para_lines.append(line_text)
+
+                            # 判断本行是否以句末标点结尾（仅强句末标点，不包括；：、等）
+                            prev_line_end = bool(re.search(r'[。！？…]$', line_text))
+
+            # 页结束不 flush — 保留跨页段落到下一页继续合并
+            # （最终 flush 在文档结束后执行）
+
+        # 文档结束，flush 最后一个段落
+        if current_para_lines:
+            flushed, global_para_counter = _flush_para(current_para_lines, global_para_counter, skip_marker=in_toc)
+            if flushed:
+                content_parts.append(flushed)
+
         page_count = doc.page_count
         doc.close()
-        
-        # 保存 Markdown
+
+        # 合并 & 清洗
+        content = "\n".join(content_parts)
+        content = _merge_cross_page_tables(content)
+        content = re.sub(r'\n{4,}', '\n\n\n', content).strip()
+
+        # 保存 Markdown（不加 _pymupdf 后缀，由调用方决定最终文件名）
         pdf_name = Path(pdf_path).stem
-        md_path = output_dir / f"{pdf_name}_pymupdf.md"
-        
+        md_path = output_dir / f"{pdf_name}.md"
+
         with open(md_path, "w", encoding="utf-8") as f:
             f.write(content)
-        
+
         # 统计
-        table_count = 0  # PyMuPDF 不解析表格
+        table_count = total_tables
         image_count = content.count("!")
-        
+
         return MineruParseResult(
             original_pdf=pdf_path,
             markdown_path=str(md_path),
@@ -193,7 +624,7 @@ def _parse_with_pymupdf(pdf_path: str, output_dir: Path, start_time: float) -> M
             success=True,
             parse_method="pymupdf"
         )
-        
+
     except Exception as e:
         logger.error(f"PyMuPDF 解析失败: {e}")
         return MineruParseResult(

@@ -2,6 +2,7 @@
 from typing import List, Dict, Any, Optional, Literal
 from .embedding.factory import create_embedding_provider
 from .vector_store import VectorStore
+from .splitter import extract_chapter_filter
 from ..core.logger import get_logger
 
 logger = get_logger('rag.retriever')
@@ -20,6 +21,9 @@ class Retriever:
         """
         搜索相关文档，支持多种检索策略
         
+        自动从查询中提取章节关键词，优先在相关章节中检索，
+        结果不足时补充无过滤搜索结果。
+        
         Args:
             query: 查询字符串
             k: 返回结果数量
@@ -30,24 +34,71 @@ class Retriever:
             相关文档列表
         """
         logger.info(f"执行{search_type}文档检索，查询: {query[:100]}...")
-        logger.debug(f"检索参数: query_length={len(query)}, k={k}, filter={filter}")
         
-        # 根据检索类型选择不同的搜索方法
+        # 自动提取章节过滤条件
+        chapter_filter = extract_chapter_filter(query)
+        combined_filter = self._merge_filters(filter, chapter_filter)
+        
+        logger.debug(f"检索参数: query_length={len(query)}, k={k}, "
+                     f"filter={filter}, chapter_filter={chapter_filter}")
+        
+        # 如果有章节过滤条件且调用方未指定过滤，采用"先过滤后补充"策略
+        if chapter_filter and not filter:
+            # 第一轮：带章节过滤搜索，扩大搜索范围以弥补过滤损失
+            filtered_results = self._do_search(
+                query, k=max(k, 8), filter=combined_filter, search_type=search_type
+            )
+            logger.info(f"章节过滤检索返回 {len(filtered_results)} 个结果")
+            
+            # 过滤结果足够（≥ k/2），直接返回
+            if len(filtered_results) >= k // 2:
+                return filtered_results[:k]
+            
+            # 第二轮：结果不足，补充无过滤搜索
+            logger.info(f"章节过滤结果不足({len(filtered_results)}/{k})，补充无过滤搜索")
+            fallback_results = self._do_search(query, k=k, filter=None, search_type=search_type)
+            
+            # 去重合并
+            seen = set(filtered_results)
+            for r in fallback_results:
+                if r not in seen:
+                    filtered_results.append(r)
+                    seen.add(r)
+                    if len(filtered_results) >= k:
+                        break
+            
+            logger.info(f"合并后返回 {len(filtered_results)} 个结果")
+            return filtered_results[:k]
+        
+        # 无章节过滤条件，正常搜索
+        return self._do_search(query, k=k, filter=combined_filter, search_type=search_type)
+    
+    def _do_search(self, query: str, k: int, filter: Optional[Dict[str, Any]], 
+                   search_type: str) -> List[str]:
+        """实际执行搜索"""
         if search_type == 'hybrid':
             results = self.vector_store.hybrid_search(query, k=k, filter=filter)
         elif search_type == 'adaptive':
             results = self.vector_store.adaptive_search(query, k=k, filter=filter)
         else:
-            # 基础检索策略
             if filter:
                 results = self.vector_store.similarity_search_with_metadata_filter(query, filter=filter, k=k)
             else:
                 results = self.vector_store.similarity_search(query, k=k)
         
-        # 提取文档内容
         documents = [doc.page_content for doc in results] if results else []
         logger.debug(f"检索完成，返回 {len(documents)} 个结果")
         return documents
+    
+    def _merge_filters(self, filter1: Optional[Dict], filter2: Optional[Dict]) -> Optional[Dict]:
+        """合并两个过滤条件"""
+        if not filter1 and not filter2:
+            return None
+        if not filter1:
+            return filter2
+        if not filter2:
+            return filter1
+        return {'$and': [filter1, filter2]}
 
     def hybrid_search(self, query: str, k: int = 10, filter: Optional[Dict[str, Any]] = None) -> List[str]:
         """

@@ -76,12 +76,17 @@ class Settings(BaseSettings):
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
     
     # Embedding settings 
-    EMBEDDING_TYPE: str = "ollama"  # ollama, huggingface, openai 或 custom
+    EMBEDDING_TYPE: str = "ollama"  # ollama, huggingface, openai, custom 或 vllm
     EMBEDDING_MODEL: str = "bge-m3:latest"  # 嵌入模型名称
     EMBEDDING_API_BASE: str = "http://direct.virtaicloud.com:45608/v1/embeddings"  # 自搭建嵌入服务地址（当使用custom类型时）
     EMBEDDING_API_KEY: str = "EMPTY"  # 嵌入服务API密钥（当使用custom类型时）
     EMBEDDING_THRESHOLD: float = 0.90  # 语义相似度阈值
     EMBEDDING_DIM: int = 1024  # 嵌入向量维度
+    
+    # vLLM Embedding 设置（ModelScope 或其他 vLLM 部署，OpenAI 兼容）
+    VLLM_BASE_URL: str = "http://localhost:8000/v1"  # vLLM 服务地址（OpenAI 兼容端点）
+    VLLM_EMBEDDING_MODEL: str = "bge-m3"  # vLLM 中部署的嵌入模型名称
+    VLLM_API_KEY: str = "EMPTY"  # vLLM API Key（通常不需要，设置 EMPTY）
     
     # Chroma settings
     CHROMA_HOST: str = "localhost"
@@ -104,11 +109,18 @@ class Settings(BaseSettings):
     MILVUS_PASSWORD: str = ""
     
     # PDF文本文件根目录
-    PDF_TXT_FILE_ROOT: str = str(ROOT_DIR.parent / "dataset" / "pdf_txt_file_my")
+    PDF_TXT_FILE_ROOT: str = str(ROOT_DIR.parent / "dataset" / "pdf_md_file")
     
     # RAG settings
     CHUNK_SIZE: int = 800
     CHUNK_OVERLAP: int = 100
+    
+    # 层级感知切分设置（招股书等结构化文档专用）
+    HIERARCHY_CHUNK_SIZE: int = 1200
+    HIERARCHY_CHUNK_OVERLAP: int = 200
+    
+    # 章节级别切分设置
+    CHAPTER_MAX_CHARS: int = 8000
     
     # Email settings
     EMAIL_ENABLED: bool = False
@@ -120,16 +132,23 @@ class Settings(BaseSettings):
     EMAIL_FROM_NAME: str = "RAGent Platform"
     EMAIL_USE_TLS: bool = True
     
+    # Langfuse settings
+    LANGFUSE_ENABLED: bool = False
+    LANGFUSE_SECRET_KEY: str = ""
+    LANGFUSE_PUBLIC_KEY: str = ""
+    LANGFUSE_HOST: str = "http://localhost:3000"
+    
     @property
     def DATABASE_URL(self) -> str:
         # 对密码进行URL编码，解决包含特殊字符（如@）的问题
         encoded_password = quote_plus(self.DB_PASSWORD)
-        return f"mysql+aiomysql://{self.DB_USER}:{encoded_password}@{self.DB_HOST}:{self.DB_PORT}/{self.DB_NAME}"
+        return f"mysql+asyncmy://{self.DB_USER}:{encoded_password}@{self.DB_HOST}:{self.DB_PORT}/{self.DB_NAME}"
     
     class Config:
         env_file = str(ENV_FILE)  # 使用绝对路径
         env_file_encoding = "utf-8"
         case_sensitive = True
+        extra = "ignore"  # 允许 .env 中有未在 Settings 中定义的字段，避免代码与配置不同步时启动失败
 
 settings = Settings()
 

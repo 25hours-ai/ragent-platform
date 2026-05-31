@@ -13,7 +13,7 @@ router = APIRouter()
 async def create_conversation(request: CreateConversationRequest):
     try:
         conversation_id = await ConversationService.create_conversation(request.user_id)
-        return {"conversation_id": conversation_id}
+        return {"id": conversation_id, "conversation_id": conversation_id}
     except Exception as e:
         logger.error(f"Error creating conversation: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail=str(e))

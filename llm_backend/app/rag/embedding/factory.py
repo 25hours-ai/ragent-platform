@@ -20,6 +20,17 @@ def create_embedding_provider():
         # HuggingFace需要额外的配置，暂时使用默认设置
         return HuggingFaceEmbedding(model_name=settings.EMBEDDING_MODEL, device="cpu")
 
+    elif provider_name == "vllm":
+        # vLLM 部署的嵌入服务（OpenAI 兼容接口，通常用于 ModelScope 等云平台）
+        # langchain 的 OpenAIEmbeddings 会在 base_url 后自动追加 /embeddings
+        logger.info(f"🔧 初始化 vLLM Embedding: model={settings.VLLM_EMBEDDING_MODEL}, base_url={settings.VLLM_BASE_URL}")
+        return OpenAIEmbedding(
+            model=settings.VLLM_EMBEDDING_MODEL,
+            api_key=settings.VLLM_API_KEY,
+            api_base=settings.VLLM_BASE_URL.rstrip('/'),
+            timeout=60,
+        )
+
     elif provider_name == "openai":
         # OpenAI需要API密钥等配置
         if not settings.EMBEDDING_API_KEY:

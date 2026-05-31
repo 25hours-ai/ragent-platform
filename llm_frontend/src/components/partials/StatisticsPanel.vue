@@ -2,51 +2,27 @@
   <div class="panel-card">
     <div class="panel-header">
       <h3 class="panel-title">统计信息</h3>
-      <button 
-        class="refresh-btn"
-        @click="handleRefresh"
-        title="刷新统计信息"
-      >
-        🔄
+      <button class="btn-icon" @click="$emit('refresh')" title="刷新">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
       </button>
     </div>
-    
-    <!-- 统计卡片 -->
+
     <div class="stats-grid">
-      <div class="stat-card">
-        <div class="stat-value">{{ stats.total }}</div>
-        <div class="stat-label">总文档数</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-value">{{ stats.indexed }}</div>
-        <div class="stat-label">已索引</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-value">{{ stats.processing }}</div>
-        <div class="stat-label">处理中</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-value">{{ stats.totalSizeFormatted }}</div>
-        <div class="stat-label">总大小</div>
+      <div class="stat-mini" v-for="(s, i) in statItems" :key="i">
+        <div class="stat-mini-value data-value">{{ s.value }}</div>
+        <div class="stat-mini-label">{{ s.label }}</div>
       </div>
     </div>
-    
-    <!-- 最近活动 -->
+
     <div class="panel-section">
-      <h4>最近活动</h4>
+      <h4 class="section-title">最近活动</h4>
       <div class="activity-list">
-        <div v-if="recentActivities.length === 0" class="empty-activity">
-          <p>暂无活动记录</p>
-        </div>
-        <div 
-          v-for="(activity, index) in recentActivities" 
-          :key="index"
-          class="activity-item"
-        >
-          <div class="activity-icon">{{ activity.icon }}</div>
+        <div v-if="recentActivities.length === 0" class="empty-activity">暂无活动记录</div>
+        <div v-for="(a, i) in recentActivities" :key="i" class="activity-item">
+          <span class="activity-icon">{{ a.icon }}</span>
           <div class="activity-content">
-            <div class="activity-text">{{ activity.text }}</div>
-            <div class="activity-time">{{ activity.time }}</div>
+            <div class="activity-text">{{ a.text }}</div>
+            <div class="activity-time">{{ a.time }}</div>
           </div>
         </div>
       </div>
@@ -58,36 +34,30 @@
 export default {
   name: 'StatisticsPanel',
   props: {
-    stats: {
-      type: Object,
-      default: () => ({
-        total: 0,
-        indexed: 0,
-        processing: 0,
-        totalSize: 0,
-        totalSizeFormatted: '0 Bytes'
-      })
-    },
-    recentActivities: {
-      type: Array,
-      default: () => []
-    }
+    stats: { type: Object, default: () => ({ total: 0, indexed: 0, processing: 0, totalSizeFormatted: '0 Bytes' }) },
+    recentActivities: { type: Array, default: () => [] }
   },
-  emits: ['refreshStats'],
-  methods: {
-    handleRefresh() {
-      this.$emit('refreshStats');
+  emits: ['refresh'],
+  computed: {
+    statItems() {
+      return [
+        { value: this.stats.total, label: '总文档数' },
+        { value: this.stats.indexed, label: '已索引' },
+        { value: this.stats.processing, label: '处理中' },
+        { value: this.stats.totalSizeFormatted, label: '总大小' },
+      ]
     }
   }
-};
+}
 </script>
 
 <style scoped>
 .panel-card {
-  background: white;
-  border-radius: 10px;
-  padding: 25px;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: var(--space-lg);
+  box-shadow: var(--shadow-sm);
   height: fit-content;
 }
 
@@ -95,137 +65,89 @@ export default {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 20px;
+  margin-bottom: var(--space-md);
 }
 
 .panel-title {
-  font-size: 1.3rem;
-  color: #2c3e50;
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: var(--text-primary);
   margin: 0;
 }
 
-.refresh-btn {
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  border: 1px solid #e1e5e9;
-  background: white;
+.btn-icon {
+  width: 32px; height: 32px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-secondary);
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.3s ease;
+  color: var(--text-secondary);
+  transition: all var(--transition-fast);
 }
-
-.refresh-btn:hover {
-  background: #f8f9fa;
-  transform: rotate(180deg);
-  transition: transform 0.5s ease;
-}
+.btn-icon:hover { border-color: var(--accent-primary); color: var(--accent-primary); }
 
 .stats-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 20px;
-  margin-bottom: 30px;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-lg);
 }
 
-.stat-card {
+.stat-mini {
   text-align: center;
-  padding: 20px;
-  border-radius: 8px;
-  background: #f8f9fa;
-  transition: transform 0.3s ease, box-shadow 0.3s ease;
+  padding: 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-tertiary);
+  transition: all var(--transition-fast);
+}
+.stat-mini:hover { transform: translateY(-2px); box-shadow: var(--shadow-sm); }
+
+.stat-mini-value {
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: var(--accent-primary);
+  margin-bottom: 2px;
 }
 
-.stat-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-}
-
-.stat-value {
-  font-size: 1.8rem;
-  font-weight: bold;
-  color: #1976d2;
-  margin-bottom: 5px;
-}
-
-.stat-label {
-  color: #6c757d;
-  font-size: 0.9rem;
+.stat-mini-label {
+  color: var(--text-secondary);
+  font-size: 0.8rem;
 }
 
 .panel-section {
-  border-top: 1px solid #e1e5e9;
-  padding-top: 20px;
+  border-top: 1px solid var(--border-subtle);
+  padding-top: var(--space-md);
 }
 
-.panel-section h4 {
-  margin: 0 0 15px 0;
-  color: #2c3e50;
-  font-size: 1.1rem;
+.section-title {
+  margin: 0 0 var(--space-sm) 0;
+  color: var(--text-primary);
+  font-size: 0.95rem;
+  font-weight: 600;
 }
 
-.activity-list {
-  display: flex;
-  flex-direction: column;
-  gap: 15px;
-}
+.activity-list { display: flex; flex-direction: column; gap: 10px; }
 
 .activity-item {
   display: flex;
-  gap: 15px;
+  gap: 10px;
   padding: 10px;
-  border-radius: 6px;
-  background: #f8f9fa;
-  transition: background 0.3s ease;
+  border-radius: var(--radius-sm);
+  background: var(--bg-tertiary);
+  transition: background var(--transition-fast);
 }
+.activity-item:hover { background: var(--border-subtle); }
 
-.activity-item:hover {
-  background: #e9ecef;
-}
+.activity-icon { font-size: 1rem; align-self: flex-start; width: 20px; text-align: center; }
+.activity-content { flex: 1; }
+.activity-text { margin-bottom: 2px; color: var(--text-primary); font-size: 0.85rem; }
+.activity-time { font-size: 0.75rem; color: var(--text-muted); }
 
-.activity-icon {
-  font-size: 1.2rem;
-  align-self: flex-start;
-  width: 20px;
-  text-align: center;
-}
+.empty-activity { text-align: center; padding: 30px; color: var(--text-muted); font-size: 0.85rem; }
 
-.activity-content {
-  flex: 1;
-}
-
-.activity-text {
-  margin-bottom: 5px;
-  color: #2c3e50;
-  font-size: 0.95rem;
-}
-
-.activity-time {
-  font-size: 0.85rem;
-  color: #6c757d;
-}
-
-.empty-activity {
-  text-align: center;
-  padding: 40px 20px;
-  color: #6c757d;
-}
-
-.empty-activity p {
-  margin: 0;
-}
-
-@media (max-width: 768px) {
-  .stats-grid {
-    grid-template-columns: 1fr 1fr;
-  }
-}
-
-@media (max-width: 480px) {
-  .stats-grid {
-    grid-template-columns: 1fr;
-  }
-}
+@media (max-width: 480px) { .stats-grid { grid-template-columns: 1fr; } }
 </style>

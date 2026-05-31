@@ -7,6 +7,7 @@ from langchain_core.messages import HumanMessage, AIMessage
 import json
 
 from app.core.sse import format_sse_error, format_sse_response
+from app.core.langfuse_integration import get_langchain_callback
 from ..core.logger import get_logger
 
 # 使用get_logger函数初始化logger
@@ -143,7 +144,11 @@ class RAGChatService:
             }
             
             # 执行GraphRAG图
-            final_state = self.graph_rag.invoke(state)
+            callbacks = get_langchain_callback(
+                session_id=str(conversation_id),
+                user_id=str(user_id)
+            )
+            final_state = self.graph_rag.invoke(state, config={"callbacks": callbacks})
             
             # 获取最终响应 - 修复：从response字段而不是messages字段获取
             response_content = final_state.get("response", "")
@@ -212,7 +217,11 @@ class RAGChatService:
             }
             
             # 执行GraphRAG图
-            final_state = self.graph_rag.invoke(state)
+            callbacks = get_langchain_callback(
+                session_id=str(conversation_id),
+                user_id=str(user_id)
+            )
+            final_state = self.graph_rag.invoke(state, config={"callbacks": callbacks})
             
             # 获取最终响应 - 修复：从response字段而不是重新执行获取
             full_response = final_state.get("response", "")
@@ -310,7 +319,8 @@ class QueryHandler:
                 )
                 
                 # 调用GraphRAG流程
-                final_state = self.rag_service.graph_rag.invoke(initial_state)
+                callbacks = get_langchain_callback(session_id="company-background")
+                final_state = self.rag_service.graph_rag.invoke(initial_state, config={"callbacks": callbacks})
                 
                 # 从最终状态中提取响应
                 response = final_state.get("response", "")

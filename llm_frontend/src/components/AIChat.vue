@@ -1,97 +1,197 @@
 <template>
-  <div class="app-container active">
-    <Header></Header>
+  <div class="chat-page">
+    <Header />
     <main class="main-container">
-      <!-- Main Content Area -->
       <div class="content-wrapper">
         <!-- Left Sidebar -->
-        <aside class="sidebar">
-          
+        <aside class="sidebar" :class="{ collapsed: sidebarCollapsed }">
+          <div class="sidebar-toggle" @click="sidebarCollapsed = !sidebarCollapsed">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline v-if="sidebarCollapsed" points="9 18 15 12 9 6"></polyline>
+              <polyline v-else points="15 18 9 12 15 6"></polyline>
+            </svg>
+          </div>
+
           <div class="sidebar-section">
-            <div class="sidebar-header">
-              <button class="add-conversation-btn" @click="createNewConversation">
-                <svg width="16" height="16" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <path d="M9.10999 27C8.92999 27 8.76001 26.96 8.60001 26.9C8.43001 26.83 8.29 26.74 8.16 26.61C8.03 26.49 7.94 26.3499 7.87 26.1899C7.79999 26.0299 7.76001 25.8599 7.76001 25.6899L7.73001 23.04C7.34001 22.98 6.95001 22.8799 6.57001 22.7599C6.19001 26.2299 5.83001 22.48 5.48001 22.29C5.13001 22.1 4.79999 21.88 4.48999 21.63C4.17999 21.39 3.89 21.1199 3.63 20.82C3.37 20.52 3.13999 20.21 2.92999 19.87C2.72999 19.53 2.56001 19.18 2.42001 18.82C2.28001 18.45 2.17001 18.07 2.10001 17.69C2.03001 17.3 2 16.92 2 16.53V9.46995C2 9.03995 2.04 8.61995 2.12 8.19995C2.21 7.77995 2.34 7.36995 2.5 6.96995C2.67 6.57995 2.88 6.19995 3.12 5.84995C3.36 5.48995 3.64001 5.15995 3.95001 4.85995C4.26001 4.55995 4.59999 4.28995 4.95999 4.04995C5.32999 3.80995 5.70999 3.60995 6.10999 3.44995C6.51999 3.27995 6.94 3.15995 7.37 3.07995C7.79999 2.98995 8.23001 2.94995 8.67001 2.94995H13.3C13.46 2.94995 13.61 2.97995 13.76 3.03995C13.9 3.09995 14.03 3.17995 14.14 3.28995C14.25 3.39995 14.33 3.51995 14.39 3.65995C14.45 3.79995 14.48 3.94995 14.48 4.09995C14.48 4.25995 14.45 4.39995 14.39 4.54995C14.33 4.68995 14.25 4.80995 14.14 4.91995C14.03 5.02995 13.9 5.10995 13.76 5.16995C13.61 5.22995 13.46 5.25995 13.3 5.25995H8.67001C8.38001 5.25995 8.09999 5.27995 7.82999 5.33995C7.54999 5.38995 7.27999 5.46995 7.01999 5.57995C6.75999 5.67995 6.50999 5.80995 6.26999 5.96995C6.03999 6.11995 5.82 6.29995 5.62 6.48995C5.42 6.68995 5.23999 6.89995 5.07999 7.12995C4.92999 7.35995 4.78999 7.59995 4.67999 7.85995C4.57999 8.10995 4.49 8.37995 4.44 8.64995C4.38 8.91995 4.35999 9.18995 4.35999 9.46995V16.53C4.35999 16.81 4.38 17.08 4.44 17.36C4.5 17.63 4.58 17.9 4.69 18.16C4.8 18.42 4.93 18.67 5.09 18.9C5.25 19.13 5.43001 19.3499 5.64001 19.5499C5.84001 19.75 6.05999 19.92 6.29999 20.08C6.53999 20.24 6.79 20.37 7.06 20.47C7.32 20.58 7.6 20.66 7.88 20.72C8.16001 20.77 8.44001 20.7999 8.73001 20.7999C8.91001 20.7999 9.08 20.83 9.25 20.9C9.41 20.97 9.55999 21.0599 9.67999 21.18C9.80999 21.3099 9.91001 21.45 9.98001 21.61C10.05 21.77 10.08 21.94 10.09 22.11L10.1 23.74L13.08 21.61C13.84 21.07 14.69 20.7999 15.63 20.7999H19.32C19.61 20.7999 19.89 20.77 20.16 20.72C20.44 20.67 20.71 20.59 20.97 20.4799C21.23 20.3699 21.48 20.24 21.72 20.09C21.95 19.94 22.17 19.76 22.37 19.57C22.57 19.3699 22.75 19.16 22.91 18.93C23.07 18.7 23.2 18.46 23.31 18.2C23.41 17.95 23.5 17.68 23.55 17.41C23.61 17.14 23.63 16.87 23.63 16.59V12.94C23.63 12.79 23.66 12.64 23.72 12.5C23.78 12.36 23.87 12.23 23.98 12.13C24.09 12.02 24.22 11.93 24.36 11.88C24.51 11.82 24.66 11.79 24.82 11.79C24.97 11.79 25.12 11.82 25.27 11.88C25.41 11.93 25.54 12.02 25.65 12.13C25.76 12.23 25.85 12.36 25.91 12.5C25.97 12.64 26 12.79 26 12.94V16.59C26 17.02 25.95 17.44 25.87 17.86C25.78 18.28 25.66 18.69 25.49 19.08C25.32 19.48 25.11 19.8499 24.87 20.2099C24.63 20.57 24.35 20.9 24.04 21.2C23.73 21.5 23.39 21.7699 23.03 22.0099C22.67 22.2499 22.28 22.45 21.88 22.61C21.47 22.77 21.06 22.9 20.63 22.9799C20.2 23.07 19.76 23.11 19.32 23.11H16.4C15.47 23.11 14.62 23.3799 13.86 23.9199L9.91 26.74C9.67 26.91 9.39999 27 9.10999 27Z" fill="currentColor"></path>
-                </svg>
-                <span> 开启新对话</span>
-              </button>
-            </div>
+            <button class="add-conversation-btn" @click="createNewConversation">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <line x1="12" y1="5" x2="12" y2="19"></line>
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+              </svg>
+              <span>新对话</span>
+            </button>
+          </div>
+
+          <div class="sidebar-section conversations-section">
+            <div class="sidebar-label">历史对话</div>
             <div class="chat-history">
-              <a 
-                v-for="conversation in conversations" 
-                :key="conversation.id" 
+              <a
+                v-for="conversation in conversations"
+                :key="conversation.id"
                 class="history-item"
                 :class="{ active: currentConversationId === conversation.id }"
                 @click="selectConversation(conversation)"
               >
+                <div class="history-icon">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                  </svg>
+                </div>
                 <div class="history-content">
                   <div class="history-title">{{ conversation.title || '新对话' }}</div>
                   <div class="history-preview">{{ getLastMessagePreview(conversation) }}</div>
                 </div>
-                <div class="history-actions">
-                  <button class="edit-btn" @click.stop="editConversationName(conversation)">✏️</button>
-                  <button class="delete-btn" @click.stop="deleteConversation(conversation)">🗑️</button>
+                <div class="history-actions" @click.stop>
+                  <button class="icon-btn" @click.stop="editConversationName(conversation)" title="重命名">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                      <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                    </svg>
+                  </button>
+                  <button class="icon-btn icon-btn--danger" @click.stop="deleteConversation(conversation)" title="删除">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <polyline points="3 6 5 6 21 6"></polyline>
+                      <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                    </svg>
+                  </button>
                 </div>
               </a>
             </div>
           </div>
-
         </aside>
+
         <!-- Chat Area -->
         <section class="chat-area">
           <div class="chat-header">
             <div class="chat-title">
+              <div class="title-icon">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M12 2L2 7l10 5 10-5-10-5z"></path>
+                  <path d="M2 17l10 5 10-5"></path>
+                  <path d="M2 12l10 5 10-5"></path>
+                </svg>
+              </div>
               <h2>{{ currentConversationName || '智能问答' }}</h2>
             </div>
             <div class="chat-controls">
-              <button class="control-btn" @click="clearCurrentConversation">
-                <span>📋</span>
-                清空对话
+              <button class="control-btn" @click="clearCurrentConversation" title="清空对话">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="3 6 5 6 21 6"></polyline>
+                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                </svg>
+                <span>清空</span>
               </button>
             </div>
           </div>
-          
+
           <div class="chat-messages" ref="chatContainer">
-            <div 
-              v-for="message in messages" 
-              :key="message.id"
+            <!-- Welcome Screen -->
+            <div v-if="messages.length === 0" class="welcome-screen">
+              <div class="welcome-icon">
+                <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="color: var(--accent-primary)">
+                  <path d="M12 2L2 7l10 5 10-5-10-5z"></path>
+                  <path d="M2 17l10 5 10-5"></path>
+                  <path d="M2 12l10 5 10-5"></path>
+                </svg>
+              </div>
+              <h3 class="welcome-title">你好，有什么可以帮你的？</h3>
+              <p class="welcome-subtitle">我是你的金融智能助手，试试以下问题：</p>
+              <div class="suggestion-grid">
+                <button class="suggestion-card" @click="quickSend('分析一下贵州茅台的最新年报关键指标')">
+                  <span class="suggestion-icon">📊</span>
+                  <span class="suggestion-text">分析贵州茅台年报关键指标</span>
+                </button>
+                <button class="suggestion-card" @click="quickSend('对比宁德时代和比亚迪的营收增长趋势')">
+                  <span class="suggestion-icon">📈</span>
+                  <span class="suggestion-text">对比宁德时代与比亚迪营收</span>
+                </button>
+                <button class="suggestion-card" @click="quickSend('某公司前五大客户集中度风险如何？')">
+                  <span class="suggestion-icon">🔍</span>
+                  <span class="suggestion-text">客户集中度风险分析</span>
+                </button>
+                <button class="suggestion-card" @click="quickSend('解释一下什么是关联交易及其风险')">
+                  <span class="suggestion-icon">💡</span>
+                  <span class="suggestion-text">关联交易概念与风险</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Message List -->
+            <div
+              v-for="(message, index) in messages"
+              :key="message.id || index"
               :class="['message', message.role === 'user' ? 'sent' : 'received']"
             >
-              <div v-if="message.role === 'assistant'" class="avatar">AI</div>
-              <div class="message-content">
-                <div class="message-text">
-                  {{ message.content }}
-                </div>
-                <div class="message-time">{{ formatTime(message.created_at) }}</div>
+              <div v-if="message.role === 'assistant'" class="avatar ai-avatar">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M12 2L2 7l10 5 10-5-10-5z"></path>
+                  <path d="M2 17l10 5 10-5"></path>
+                  <path d="M2 12l10 5 10-5"></path>
+                </svg>
               </div>
-              <div v-if="message.role === 'user'" class="avatar">U</div>
+              <div class="message-content">
+                <div
+                  v-if="message.role === 'assistant'"
+                  class="message-text markdown-body"
+                  v-html="renderMarkdown(message.content)"
+                ></div>
+                <div v-else class="message-text">{{ message.content }}</div>
+                <div class="message-time data-value">{{ formatTime(message.created_at) }}</div>
+              </div>
+              <div v-if="message.role === 'user'" class="avatar user-avatar">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                  <circle cx="12" cy="7" r="4"></circle>
+                </svg>
+              </div>
+            </div>
+
+            <!-- Typing Indicator -->
+            <div v-if="isStreaming" class="message received">
+              <div class="avatar ai-avatar">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M12 2L2 7l10 5 10-5-10-5z"></path>
+                  <path d="M2 17l10 5 10-5"></path>
+                  <path d="M2 12l10 5 10-5"></path>
+                </svg>
+              </div>
+              <div class="message-content">
+                <div class="typing-indicator"><span></span><span></span><span></span></div>
+              </div>
             </div>
           </div>
-          
+
+          <!-- Input Area -->
           <div class="chat-input-area">
-            <div class="input-tools">
-              <button class="tool-btn">📎</button>
-              <button class="tool-btn">📊</button>
-            </div>
             <div class="input-container">
-              <textarea 
-                class="message-input" 
-                placeholder="输入您的问题..." 
+              <textarea
+                class="message-input"
+                placeholder="输入你的问题..."
                 rows="1"
                 v-model="newMessage"
                 @keydown.enter.exact.prevent="sendMessage"
                 @keydown.enter.shift.exact.prevent="newLine"
+                @input="autoResize"
+                ref="inputRef"
               ></textarea>
-              <button class="send-btn" @click="sendMessage">
-                <span>➤</span>
+              <button
+                class="send-btn"
+                :class="{ active: newMessage.trim() }"
+                @click="sendMessage"
+                :disabled="!newMessage.trim() || isStreaming"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <line x1="22" y1="2" x2="11" y2="13"></line>
+                  <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                </svg>
               </button>
             </div>
             <div class="input-footer">
-              <span class="hint">按 Enter 发送，Shift + Enter 换行</span>
+              <span class="hint">Enter 发送 / Shift+Enter 换行</span>
+              <span class="powered-by">Powered by RAGent</span>
             </div>
           </div>
         </section>
-
       </div>
     </main>
   </div>
@@ -101,12 +201,13 @@
 import Header from './Header.vue'
 import { consumeSseResponse } from '@/utils/sse'
 import { authFetch, isLoggedIn } from '@/utils/auth'
+import { marked } from 'marked'
+
+marked.setOptions({ breaks: true, gfm: true })
 
 export default {
   name: 'AIChat',
-  components: {
-    Header
-  },
+  components: { Header },
   data() {
     return {
       conversations: [],
@@ -115,831 +216,658 @@ export default {
       messages: [],
       newMessage: '',
       userId: null,
-      isCreatingConversation: false
-    };
+      isCreatingConversation: false,
+      isStreaming: false,
+      sidebarCollapsed: false,
+    }
   },
   async mounted() {
     try {
-      await this.fetchUserInfo();
-      if (this.userId) {
-        await this.fetchConversations();
-      }
-      this.scrollToBottom();
+      await this.fetchUserInfo()
+      if (this.userId) await this.fetchConversations()
+      this.scrollToBottom()
     } catch (error) {
-      console.error('组件初始化失败:', error);
+      console.error('组件初始化失败:', error)
     }
   },
   methods: {
+    renderMarkdown(text) {
+      if (!text) return ''
+      try { return marked.parse(text) } catch { return text.replace(/\n/g, '<br>') }
+    },
+    autoResize() {
+      const el = this.$refs.inputRef
+      if (el) { el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 150) + 'px' }
+    },
+    quickSend(text) { this.newMessage = text; this.sendMessage() },
     scrollToBottom() {
       this.$nextTick(() => {
-        const container = this.$refs.chatContainer;
-        if (container) {
-          container.scrollTop = container.scrollHeight;
-        }
-      });
+        const c = this.$refs.chatContainer
+        if (c) c.scrollTop = c.scrollHeight
+      })
     },
-
     async fetchUserInfo() {
-      if (!isLoggedIn()) {
-        this.$router.push('/');
-        return;
-      }
+      if (!isLoggedIn()) { this.$router.push('/'); return }
       try {
-        const userData = await authFetch('/api/users/me');
-        if (userData) {
-          this.userId = userData.id;
-        }
-      } catch (error) {
-        console.error('获取用户信息失败:', error);
-        this.$router.push('/');
-      }
+        const userData = await authFetch('/api/users/me')
+        if (userData) this.userId = userData.id
+      } catch (error) { this.$router.push('/') }
     },
-
     async fetchConversations() {
-      if (!this.userId) return;
+      if (!this.userId) return
       try {
-        this.conversations = await authFetch(`/api/conversations/user/${this.userId}`) || [];
-        if (this.conversations.length === 0) {
-          await this.createNewConversation();
-        } else if (!this.currentConversationId || String(this.currentConversationId).startsWith('temp-')) {
-          this.selectConversation(this.conversations[0]);
-        }
-      } catch (error) {
-        console.error('获取会话列表失败:', error);
-      }
+        this.conversations = await authFetch(`/api/conversations/user/${this.userId}`) || []
+        if (this.conversations.length === 0) { await this.createNewConversation() }
+        else if (!this.currentConversationId || String(this.currentConversationId).startsWith('temp-')) { this.selectConversation(this.conversations[0]) }
+      } catch (error) { console.error('获取会话列表失败:', error) }
     },
-
     async createNewConversation() {
-      if (this.isCreatingConversation) return;
-      if (!this.userId) {
-        await this.fetchUserInfo();
-        if (!this.userId) return;
-      }
+      if (this.isCreatingConversation) return
+      if (!this.userId) { await this.fetchUserInfo(); if (!this.userId) return }
       try {
-        this.isCreatingConversation = true;
-        const newConversation = await authFetch('/api/conversations', {
-          method: 'POST',
-          body: JSON.stringify({ user_id: this.userId })
-        });
-        if (newConversation && newConversation.id) {
-          this.conversations = [newConversation, ...this.conversations];
-          this.currentConversationId = newConversation.id;
-          this.currentConversationName = newConversation.title || '新对话';
-          this.messages = [];
-          if (this.conversations.length === 1) {
-            this.selectConversation(newConversation);
-          }
+        this.isCreatingConversation = true
+        const newConv = await authFetch('/api/conversations', { method: 'POST', body: JSON.stringify({ user_id: this.userId }) })
+        if (newConv && newConv.id) {
+          this.conversations = [newConv, ...this.conversations]
+          this.currentConversationId = newConv.id
+          this.currentConversationName = newConv.title || '新对话'
+          this.messages = []
+          if (this.conversations.length === 1) this.selectConversation(newConv)
         }
       } catch (error) {
-        console.error('创建新会话失败:', error);
-        this.currentConversationId = 'temp-' + Date.now();
-        this.currentConversationName = '临时对话';
-        this.messages = [];
-        throw error;
-      } finally {
-        this.isCreatingConversation = false;
-      }
+        this.currentConversationId = 'temp-' + Date.now()
+        this.currentConversationName = '临时对话'
+        this.messages = []
+      } finally { this.isCreatingConversation = false }
     },
-
-    selectConversation(conversation) {
-      if (!conversation || !conversation.id) return;
-      this.currentConversationId = conversation.id;
-      this.currentConversationName = conversation.title || '新对话';
-      this.messages = [];
-      if (!this.userId) {
-        this.fetchUserInfo().then(() => {
-          if (this.userId) this.fetchMessages(conversation.id);
-        });
-        return;
-      }
-      this.fetchMessages(conversation.id);
-      this.$nextTick(() => {
-        this.$forceUpdate();
-        const container = this.$refs.chatContainer;
-        if (container) container.scrollTop = container.scrollHeight;
-      });
+    selectConversation(conv) {
+      if (!conv || !conv.id) return
+      this.currentConversationId = conv.id
+      this.currentConversationName = conv.title || '新对话'
+      this.messages = []
+      if (!this.userId) { this.fetchUserInfo().then(() => { if (this.userId) this.fetchMessages(conv.id) }); return }
+      this.fetchMessages(conv.id)
     },
-
     async fetchMessages(conversationId) {
-      if (!conversationId || String(conversationId).startsWith('temp-') || !this.userId) {
-        this.messages = [];
-        return;
-      }
+      if (!conversationId || String(conversationId).startsWith('temp-') || !this.userId) { this.messages = []; return }
       try {
-        const msgs = await authFetch(`/api/conversations/${encodeURIComponent(conversationId)}/messages?user_id=${encodeURIComponent(this.userId)}`);
-        this.messages = (msgs || []).map(m => ({
-          ...m,
-          created_at: m.created_at || new Date().toISOString()
-        }));
-        this.scrollToBottom();
-      } catch (error) {
-        console.error('获取消息失败:', error);
-        this.messages = [];
-      }
+        const msgs = await authFetch(`/api/conversations/${encodeURIComponent(conversationId)}/messages?user_id=${encodeURIComponent(this.userId)}`)
+        this.messages = (msgs || []).map(m => ({ ...m, created_at: m.created_at || new Date().toISOString() }))
+        this.scrollToBottom()
+      } catch (error) { this.messages = [] }
     },
-
     async sendMessage() {
-      if (!this.newMessage.trim()) return;
-      if (!this.userId) {
-        alert('用户信息无效，请重新登录');
-        return;
-      }
-
-      // 确保有有效会话
+      if (!this.newMessage.trim() || this.isStreaming) return
+      if (!this.userId) { alert('用户信息无效，请重新登录'); return }
       if (!this.currentConversationId || String(this.currentConversationId).startsWith('temp-')) {
-        try {
-          await this.createNewConversation();
-        } catch {
-          alert('无法创建会话，请重试');
-          return;
-        }
-        if (!this.currentConversationId || String(this.currentConversationId).startsWith('temp-')) {
-          alert('无法创建会话，请重试');
-          return;
-        }
+        try { await this.createNewConversation() } catch { alert('无法创建会话，请重试'); return }
+        if (!this.currentConversationId || String(this.currentConversationId).startsWith('temp-')) { alert('无法创建会话，请重试'); return }
       }
-
-      const userMessage = {
-        role: 'user',
-        content: this.newMessage,
-        conversation_id: this.currentConversationId,
-        created_at: new Date().toISOString()
-      };
-      this.messages.push(userMessage);
-      const messageToSend = this.newMessage;
-      this.newMessage = '';
-      this.scrollToBottom();
-
+      const userMsg = { role: 'user', content: this.newMessage, conversation_id: this.currentConversationId, created_at: new Date().toISOString() }
+      this.messages.push(userMsg)
+      const msgToSend = this.newMessage
+      this.newMessage = ''
+      this.isStreaming = true
+      this.scrollToBottom()
+      this.autoResize()
       try {
-        const requestBody = {
-          messages: [{ role: 'user', content: messageToSend }],
-          user_id: this.userId,
-          conversation_id: this.currentConversationId
-        };
-
-        // SSE 请求需要 rawResponse，authFetch 会自动附加 Token 和 401 重试
-        const response = await authFetch('/api/chat', {
-          method: 'POST',
-          body: JSON.stringify(requestBody)
-        }, { rawResponse: true });
-
+        const response = await authFetch('/api/chat', { method: 'POST', body: JSON.stringify({ messages: [{ role: 'user', content: msgToSend }], user_id: this.userId, conversation_id: this.currentConversationId }) }, { rawResponse: true })
         if (response.ok) {
-          const aiMessage = {
-            role: 'assistant',
-            content: '',
-            conversation_id: this.currentConversationId,
-            created_at: new Date().toISOString()
-          };
-          this.messages.push(aiMessage);
-          const aiMessageIndex = this.messages.length - 1;
-          let hadContent = false;
-
+          const aiMsg = { role: 'assistant', content: '', conversation_id: this.currentConversationId, created_at: new Date().toISOString() }
+          this.messages.push(aiMsg)
+          const idx = this.messages.length - 1
+          let hadContent = false
           try {
             await consumeSseResponse(response, {
-              onDelta: (text) => {
-                hadContent = true;
-                this.messages[aiMessageIndex].content += text;
-                this.scrollToBottom();
-              },
-              onError: (msg) => {
-                if (!hadContent) {
-                  this.messages[aiMessageIndex].content = msg;
-                } else {
-                  this.messages[aiMessageIndex].content += `\n\n[错误] ${msg}`;
-                }
-                this.scrollToBottom();
-              },
-            });
-          } catch (streamError) {
-            console.error('读取流时出错:', streamError);
-            this.messages[aiMessageIndex].content = '流式响应读取失败，请稍后重试。';
-          }
-          this.scrollToBottom();
+              onDelta: (text) => { hadContent = true; this.messages[idx].content += text; this.isStreaming = false; this.scrollToBottom() },
+              onError: (msg) => { this.isStreaming = false; if (!hadContent) this.messages[idx].content = msg; else this.messages[idx].content += `\n\n[错误] ${msg}`; this.scrollToBottom() },
+            })
+          } catch (e) { this.isStreaming = false; this.messages[idx].content = '流式响应读取失败，请稍后重试。' }
+          this.scrollToBottom()
         } else {
-          let errorMessage = '抱歉，我无法处理您的请求。请稍后再试。';
-          if (response.status === 422) {
-            errorMessage = '请求格式错误，请检查您的输入并重试。';
-          } else if (response.status === 401) {
-            errorMessage = '认证失败，请重新登录。';
-          } else if (response.status === 500) {
-            errorMessage = '服务器内部错误，请稍后再试。';
-          } else {
-            errorMessage = `请求失败 (${response.status}): ${response.statusText}`;
-          }
-          try {
-            const errorData = await response.json();
-            if (errorData.detail) errorMessage += ' 详细: ' + JSON.stringify(errorData.detail);
-          } catch {}
-
-          this.messages.push({
-            role: 'assistant',
-            content: errorMessage,
-            conversation_id: this.currentConversationId,
-            created_at: new Date().toISOString()
-          });
-          this.scrollToBottom();
+          this.isStreaming = false
+          let errMsg = '抱歉，我无法处理您的请求。请稍后再试。'
+          if (response.status === 422) errMsg = '请求格式错误，请检查您的输入并重试。'
+          else if (response.status === 401) errMsg = '认证失败，请重新登录。'
+          else if (response.status === 500) errMsg = '服务器内部错误，请稍后再试。'
+          this.messages.push({ role: 'assistant', content: errMsg, conversation_id: this.currentConversationId, created_at: new Date().toISOString() })
+          this.scrollToBottom()
         }
       } catch (error) {
-        console.error('发送消息失败:', error);
-        this.messages.push({
-          role: 'assistant',
-          content: '网络错误，请检查您的连接后重试。' + (error.message || ''),
-          conversation_id: this.currentConversationId,
-          created_at: new Date().toISOString()
-        });
-        this.scrollToBottom();
+        this.isStreaming = false
+        this.messages.push({ role: 'assistant', content: '网络错误，请检查您的连接后重试。', conversation_id: this.currentConversationId, created_at: new Date().toISOString() })
+        this.scrollToBottom()
       }
     },
-
-    newLine() {
-      this.newMessage += '\n';
-    },
-
-    async deleteConversation(conversation) {
-      if (!conversation) return;
+    newLine() { this.newMessage += '\n' },
+    async deleteConversation(conv) {
+      if (!conv) return
       if (confirm('确定要删除这个会话吗？此操作不可恢复。')) {
         try {
-          await authFetch(`/api/conversations/${conversation.id}?user_id=${this.userId}`, {
-            method: 'DELETE'
-          });
-          const index = this.conversations.findIndex(c => c.id === conversation.id);
-          if (index !== -1) this.conversations.splice(index, 1);
-          if (this.currentConversationId === conversation.id) {
-            if (this.conversations.length > 0) {
-              this.selectConversation(this.conversations[0]);
-            } else {
-              await this.createNewConversation();
-            }
+          await authFetch(`/api/conversations/${conv.id}?user_id=${this.userId}`, { method: 'DELETE' })
+          const i = this.conversations.findIndex(c => c.id === conv.id)
+          if (i !== -1) this.conversations.splice(i, 1)
+          if (this.currentConversationId === conv.id) {
+            if (this.conversations.length > 0) this.selectConversation(this.conversations[0])
+            else await this.createNewConversation()
           }
-        } catch (error) {
-          console.error('删除会话失败:', error);
-        }
+        } catch (error) { console.error('删除会话失败:', error) }
       }
     },
-
-    async editConversationName(conversation) {
-      const newName = prompt('请输入新的会话名称:', conversation.title || '');
-      if (newName !== null && newName !== conversation.title) {
+    async editConversationName(conv) {
+      const newName = prompt('请输入新的会话名称:', conv.title || '')
+      if (newName !== null && newName !== conv.title) {
         try {
-          await authFetch(`/api/conversations/${conversation.id}/name`, {
-            method: 'PUT',
-            body: JSON.stringify({ name: newName, user_id: this.userId })
-          });
-          conversation.title = newName;
-          if (this.currentConversationId === conversation.id) {
-            this.currentConversationName = newName;
-          }
-        } catch (error) {
-          console.error('更新会话名称失败:', error);
-        }
+          await authFetch(`/api/conversations/${conv.id}/name`, { method: 'PUT', body: JSON.stringify({ name: newName, user_id: this.userId }) })
+          conv.title = newName
+          if (this.currentConversationId === conv.id) this.currentConversationName = newName
+        } catch (error) { console.error('更新会话名称失败:', error) }
       }
     },
-
     async clearCurrentConversation() {
-      if (!this.currentConversationId || !this.userId) return;
-      if (String(this.currentConversationId).startsWith('temp-')) {
-        alert('会话无效，请刷新页面或重新登录');
-        return;
-      }
+      if (!this.currentConversationId || !this.userId) return
+      if (String(this.currentConversationId).startsWith('temp-')) { alert('会话无效，请刷新页面或重新登录'); return }
       if (confirm('确定要清空当前对话吗？')) {
-        try {
-          await authFetch(`/api/conversations/${this.currentConversationId}/messages?user_id=${this.userId}`, {
-            method: 'DELETE'
-          });
-        } catch (error) {
-          console.error('清空对话失败:', error);
-        }
-        this.messages = [];
+        try { await authFetch(`/api/conversations/${this.currentConversationId}/messages?user_id=${this.userId}`, { method: 'DELETE' }) } catch {}
+        this.messages = []
       }
     },
-
-    getLastMessagePreview(conversation) {
-      if (this.currentConversationId === conversation.id && this.messages.length > 0) {
-        const lastMessage = this.messages[this.messages.length - 1];
-        return lastMessage.content.substring(0, 30) + (lastMessage.content.length > 30 ? '...' : '');
+    getLastMessagePreview(conv) {
+      if (this.currentConversationId === conv.id && this.messages.length > 0) {
+        const last = this.messages[this.messages.length - 1]
+        return last.content.substring(0, 30) + (last.content.length > 30 ? '...' : '')
       }
-      return '新对话';
+      return '新对话'
     },
-
-    formatTime(timestamp) {
-      if (!timestamp) return '';
-      const date = new Date(timestamp);
-      return `${date.getHours().toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')}`;
+    formatTime(ts) {
+      if (!ts) return ''
+      const d = new Date(ts)
+      return `${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`
     }
   }
-};
+}
 </script>
 
 <style scoped>
-.app-container {
+/* ===== Layout ===== */
+.chat-page {
   display: flex;
   flex-direction: column;
   height: 100vh;
+  background: var(--bg-primary);
 }
+.chat-page > :first-child { flex-shrink: 0; }
+.main-container { flex: 1; display: flex; overflow: hidden; }
+.content-wrapper { display: flex; flex: 1; overflow: hidden; }
 
-/* 添加 Header 容器的样式 */
-.app-container > :first-child {
-  flex-shrink: 0;
-}
-
-.main-container {
-  flex: 1;
-  display: flex;
-  overflow: hidden;
-}
-
-.content-wrapper {
-  display: flex;
-  flex: 1;
-  overflow: hidden;
-}
-
-/* Left Sidebar */
+/* ===== Sidebar ===== */
 .sidebar {
   width: 280px;
-  background: white;
-  border-right: 1px solid #e1e5e9;
+  background: var(--bg-secondary);
+  border-right: 1px solid var(--border-subtle);
   display: flex;
   flex-direction: column;
-  overflow-y: auto;
+  position: relative;
+  transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  overflow: hidden;
 }
+.sidebar.collapsed { width: 0; }
 
-.sidebar-section {
-  padding: 20px;
-  border-bottom: 1px solid #e1e5e9;
-}
-
-.sidebar-section:last-child {
-  border-bottom: none;
-}
-
-.sidebar-header {
+.sidebar-toggle {
+  position: absolute;
+  top: 16px;
+  right: -16px;
+  width: 32px;
+  height: 32px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 50%;
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  margin-bottom: 15px;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 10;
+  color: var(--text-secondary);
+  transition: all 0.2s;
+}
+.sidebar-toggle:hover {
+  color: var(--text-primary);
+  border-color: var(--accent-primary);
 }
 
-.sidebar-title {
-  font-size: 0.9rem;
-  color: #6c757d;
-  margin: 0;
+.sidebar-section { padding: 16px; }
+.conversations-section {
+  flex: 1;
+  overflow-y: auto;
+  padding-top: 8px;
+}
+.conversations-section::-webkit-scrollbar { width: 4px; }
+.conversations-section::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 2px; }
+
+.sidebar-label {
+  font-size: 0.7rem;
+  color: var(--text-muted);
   text-transform: uppercase;
-  letter-spacing: 0.5px;
+  letter-spacing: 1.5px;
+  padding: 0 4px 12px;
+  font-weight: 600;
+  font-family: var(--font-mono);
 }
 
 .add-conversation-btn {
-  background: linear-gradient(135deg, #4A90E2, #764ba2);
-  color: white;
+  background: var(--accent-primary);
+  color: var(--text-inverse);
   border: none;
   cursor: pointer;
-  width: -moz-fit-content;
-  height: 44px;
-  border-radius: 14px;
-  flex-shrink: 0;
-  align-items: center;
-  width: fit-content;
-  margin: 0 2px 0 14px;
-  font-size: 16px;
+  width: 100%;
+  height: 42px;
+  border-radius: var(--radius-md);
+  font-size: 14px;
   font-weight: 500;
-  line-height: 20px;
   display: flex;
-  transition: background 0.3s ease;
   align-items: center;
-  padding: 0 10px;
-  display: flex;
+  justify-content: center;
+  gap: 8px;
+  transition: all var(--transition-normal);
+  box-shadow: var(--shadow-glow);
 }
-
-.add-conversation-btn span {
-  margin-left: 5px;
-
-}
-
 .add-conversation-btn:hover {
-  background: linear-gradient(135deg, #3a7bc8, #5a3a8c);
+  transform: translateY(-1px);
+  opacity: 0.9;
 }
 
-.menu-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 15px;
-  border-radius: 8px;
-  text-decoration: none;
-  color: #2c3e50;
-  margin-bottom: 5px;
-  transition: all 0.3s ease;
-}
-
-.menu-item:hover {
-  background-color: #f8f9fa;
-}
-
-.menu-item.active {
-  background-color: #e3f2fd;
-  color: #1976d2;
-  font-weight: 500;
-}
-
-.menu-icon {
-  font-size: 1.2rem;
-}
-
-.chat-history {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
+.chat-history { display: flex; flex-direction: column; gap: 4px; }
 
 .history-item {
   display: flex;
-  justify-content: space-between;
-  padding: 12px;
-  border-radius: 8px;
-  text-decoration: none;
-  color: inherit;
-  transition: background-color 0.3s ease;
+  align-items: center;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
+  color: var(--text-secondary);
+  transition: all var(--transition-fast);
+  gap: 10px;
 }
-
 .history-item:hover {
-  background-color: #f8f9fa;
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
 }
-
 .history-item.active {
-  background-color: #e3f2fd;
+  background: var(--bg-tertiary);
+  color: var(--accent-primary);
 }
+.history-icon { flex-shrink: 0; opacity: 0.5; }
+.history-item.active .history-icon { opacity: 1; color: var(--accent-primary); }
 
-.history-content {
-  flex: 1;
-  min-width: 0; /* 允许文本截断 */
-}
-
+.history-content { flex: 1; min-width: 0; }
 .history-title {
-  font-weight: 500;
-  margin-bottom: 5px;
-  font-size: 0.95rem;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.history-preview {
   font-size: 0.85rem;
-  color: #6c757d;
+  font-weight: 500;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  line-height: 1.3;
+}
+.history-preview {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 2px;
 }
 
-.history-actions {
-  display: flex;
-  gap: 5px;
-  align-self: flex-start;
-}
+.history-actions { display: flex; gap: 4px; opacity: 0; transition: opacity 0.2s; flex-shrink: 0; }
+.history-item:hover .history-actions { opacity: 1; }
 
-.edit-btn, .delete-btn {
+.icon-btn {
   border: none;
-  background: none;
+  background: var(--bg-tertiary);
   cursor: pointer;
-  padding: 2px;
-  font-size: 0.8rem;
-  opacity: 0.5;
-  transition: opacity 0.2s;
+  padding: 4px;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s;
 }
+.icon-btn:hover { background: var(--border-color); color: var(--text-primary); }
+.icon-btn--danger:hover { background: rgba(207,34,46,0.15); color: var(--accent-danger); }
 
-.history-item:hover .edit-btn,
-.history-item:hover .delete-btn {
-  opacity: 1;
-}
-
-/* Chat Area */
+/* ===== Chat Area ===== */
 .chat-area {
   flex: 1;
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  background: var(--bg-primary);
 }
 
 .chat-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 20px;
-  border-bottom: 1px solid #e1e5e9;
-  background: white;
+  padding: 12px 24px;
+  background: var(--bg-header);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border-subtle);
 }
-
+.chat-title { display: flex; align-items: center; gap: 12px; }
+.title-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-md);
+  background: var(--accent-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-inverse);
+}
 .chat-title h2 {
-  margin: 0 0 5px 0;
-  font-size: 1.5rem;
-  color: #2c3e50;
-}
-
-.chat-title p {
   margin: 0;
-  color: #6c757d;
-  font-size: 0.9rem;
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  font-family: var(--font-body);
 }
 
 .control-btn {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 15px;
-  border-radius: 6px;
-  border: 1px solid #e1e5e9;
-  background: white;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+  background: var(--bg-secondary);
   cursor: pointer;
-  color: #2c3e50;
-  transition: all 0.3s ease;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  transition: all var(--transition-fast);
 }
+.control-btn:hover { border-color: var(--accent-primary); color: var(--accent-primary); }
 
-.control-btn:hover {
-  background: #f8f9fa;
-}
-
+/* ===== Messages ===== */
 .chat-messages {
   flex: 1;
-  padding: 20px;
+  padding: 24px;
   overflow-y: auto;
-  background: #f8f9fa;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 24px;
+}
+.chat-messages::-webkit-scrollbar { width: 6px; }
+.chat-messages::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 3px; }
+
+.welcome-screen {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 40px;
+  animation: fadeIn 0.6s ease;
+}
+.welcome-icon {
+  margin-bottom: 24px;
+  width: 72px;
+  height: 72px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-tertiary);
+  border-radius: var(--radius-lg);
+  color: var(--accent-primary);
+}
+.welcome-title {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: 8px;
+  font-family: var(--font-display);
+}
+.welcome-subtitle {
+  color: var(--text-secondary);
+  font-size: 0.95rem;
+  margin-bottom: 32px;
 }
 
+.suggestion-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  max-width: 560px;
+  width: 100%;
+}
+.suggestion-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  cursor: pointer;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  text-align: left;
+  transition: all var(--transition-normal);
+  box-shadow: var(--shadow-sm);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+}
+.suggestion-card:hover {
+  border-color: var(--accent-primary);
+  box-shadow: var(--shadow-md), var(--shadow-glow);
+  transform: translateY(-2px);
+}
+.suggestion-icon { font-size: 1.3rem; flex-shrink: 0; margin-top: 1px; }
+.suggestion-text { font-size: 0.88rem; color: var(--text-secondary); line-height: 1.4; }
+
+/* Message Bubbles */
 .message {
   display: flex;
-  gap: 15px;
-  max-width: 85%;
+  gap: 12px;
+  max-width: 80%;
+  animation: msgIn 0.3s ease;
 }
-
-.message.received {
-  align-self: flex-start;
-}
-
-.message.sent {
-  align-self: flex-end;
-}
+.message.received { align-self: flex-start; }
+.message.sent { align-self: flex-end; flex-direction: row-reverse; }
 
 .avatar {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: bold;
-  flex-shrink: 0;
-}
-
-.message.received .avatar {
-  background: linear-gradient(135deg, #4A90E2, #764ba2);
-  color: white;
-}
-
-.message.sent .avatar {
-  background: linear-gradient(135deg, #667eea, #764ba2);
-  color: white;
-}
-
-.message-content {
-  display: flex;
-  flex-direction: column;
-}
-
-.message.received .message-content {
-  align-items: flex-start;
-}
-
-.message.sent .message-content {
-  align-items: flex-end;
-}
-
-.message-text {
-  padding: 15px;
-  border-radius: 18px;
-  line-height: 1.5;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
-  white-space: pre-wrap;
-  word-wrap: break-word;
-}
-
-.message.received .message-text {
-  background: white;
-  border-top-left-radius: 5px;
-  color: #2c3e50;
-}
-
-.message.sent .message-text {
-  background: #1976d2;
-  border-top-right-radius: 5px;
-  color: white;
-}
-
-.message-time {
-  font-size: 0.75rem;
-  margin-top: 5px;
-  color: #6c757d;
-}
-
-.message.sent .message-time {
-  color: #6c757d;
-  align-self: flex-end;
-}
-
-.chat-input-area {
-  padding: 20px;
-  background: white;
-  border-top: 1px solid #e1e5e9;
-}
-
-.input-tools {
-  display: flex;
-  gap: 10px;
-  margin-bottom: 15px;
-}
-
-.tool-btn {
   width: 36px;
   height: 36px;
-  border-radius: 50%;
-  border: 1px solid #e1e5e9;
-  background: white;
-  cursor: pointer;
-  font-size: 1rem;
+  border-radius: var(--radius-md);
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.3s ease;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.ai-avatar {
+  background: var(--accent-primary);
+  color: var(--text-inverse);
+  box-shadow: var(--shadow-glow);
+}
+.user-avatar {
+  background: var(--accent-secondary);
+  color: var(--text-inverse);
 }
 
-.tool-btn:hover {
-  background: #f8f9fa;
+.message-content { display: flex; flex-direction: column; }
+.message.sent .message-content { align-items: flex-end; }
+
+.message-text {
+  padding: 12px 16px;
+  border-radius: var(--radius-lg);
+  line-height: 1.65;
+  font-size: 0.92rem;
+  word-wrap: break-word;
+}
+.message.received .message-text {
+  background: var(--bg-card);
+  border-top-left-radius: var(--radius-sm);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--border-subtle);
+}
+.message.sent .message-text {
+  background: var(--accent-primary);
+  border-top-right-radius: var(--radius-sm);
+  color: var(--text-inverse);
+}
+
+/* Markdown */
+.markdown-body :deep(p) { margin: 0 0 8px; }
+.markdown-body :deep(p:last-child) { margin-bottom: 0; }
+.markdown-body :deep(code) {
+  background: var(--bg-tertiary);
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+  font-size: 0.85em;
+  font-family: var(--font-mono);
+}
+.markdown-body :deep(pre) {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  padding: 14px;
+  border-radius: var(--radius-md);
+  overflow-x: auto;
+  margin: 10px 0;
+}
+.markdown-body :deep(pre code) { background: none; padding: 0; color: inherit; }
+.markdown-body :deep(ul), .markdown-body :deep(ol) { padding-left: 20px; margin: 6px 0; }
+.markdown-body :deep(blockquote) {
+  border-left: 3px solid var(--accent-primary);
+  padding-left: 12px;
+  margin: 8px 0;
+  color: var(--text-secondary);
+}
+.markdown-body :deep(strong) { font-weight: 600; }
+.markdown-body :deep(table) { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 0.88em; }
+.markdown-body :deep(th), .markdown-body :deep(td) {
+  border: 1px solid var(--border-color);
+  padding: 8px 12px;
+  text-align: left;
+}
+.markdown-body :deep(th) { background: var(--bg-tertiary); font-weight: 600; }
+
+.message-time {
+  font-size: 0.7rem;
+  margin-top: 4px;
+  color: var(--text-muted);
+  padding: 0 4px;
+  font-family: var(--font-mono);
+}
+
+/* Typing Indicator */
+.typing-indicator {
+  display: flex;
+  gap: 5px;
+  padding: 14px 18px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  border-top-left-radius: var(--radius-sm);
+  box-shadow: var(--shadow-sm);
+}
+.typing-indicator span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent-primary);
+  animation: typing 1.4s infinite ease-in-out;
+}
+.typing-indicator span:nth-child(2) { animation-delay: 0.2s; }
+.typing-indicator span:nth-child(3) { animation-delay: 0.4s; }
+
+@keyframes typing {
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+  30% { transform: translateY(-6px); opacity: 1; }
+}
+@keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes msgIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+/* ===== Input Area ===== */
+.chat-input-area {
+  padding: 16px 24px 20px;
+  background: var(--bg-header);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-top: 1px solid var(--border-subtle);
 }
 
 .input-container {
   display: flex;
   gap: 10px;
   align-items: flex-end;
+  background: var(--bg-card);
+  border: 1.5px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: 8px 8px 8px 18px;
+  transition: border-color 0.25s, box-shadow 0.25s;
+}
+.input-container:focus-within {
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 3px rgba(0, 212, 255, 0.1);
+}
+[data-variant="jade"] .input-container:focus-within {
+  box-shadow: 0 0 0 3px rgba(26, 107, 74, 0.1);
 }
 
 .message-input {
   flex: 1;
-  padding: 15px;
-  border: 1px solid #e1e5e9;
-  border-radius: 18px;
+  border: none;
   resize: none;
-  font-family: inherit;
-  font-size: 1rem;
+  font-family: var(--font-body);
+  font-size: 0.95rem;
   outline: none;
-  transition: border-color 0.3s ease;
+  line-height: 1.5;
   max-height: 150px;
+  padding: 6px 0;
+  color: var(--text-primary);
+  background: transparent;
 }
-
-.message-input:focus {
-  border-color: #4A90E2;
-}
+.message-input::placeholder { color: var(--text-muted); }
 
 .send-btn {
-  width: 46px;
-  height: 46px;
-  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-md);
   border: none;
-  background: #1976d2;
-  color: white;
+  background: var(--bg-tertiary);
+  color: var(--text-muted);
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: background 0.3s ease;
+  transition: all var(--transition-normal);
+  flex-shrink: 0;
 }
-
-.send-btn:hover {
-  background: #1565c0;
+.send-btn.active {
+  background: var(--accent-primary);
+  color: var(--text-inverse);
+  box-shadow: var(--shadow-glow);
 }
-
-.send-btn span {
-  /* 逆时针旋转90度 */
-  transform: rotate(-90deg);
-  font-size: 1.2rem;
-}
+.send-btn.active:hover { transform: scale(1.05); }
+.send-btn:disabled { cursor: not-allowed; opacity: 0.6; }
 
 .input-footer {
-  margin-top: 10px;
-  text-align: right;
-}
-
-.hint {
-  font-size: 0.8rem;
-  color: #6c757d;
-}
-
-/* Right Sidebar */
-.sidebar-right {
-  width: 320px;
-  background: white;
-  border-left: 1px solid #e1e5e9;
-  display: flex;
-  flex-direction: column;
-  overflow-y: auto;
-}
-
-.knowledge-list {
-  display: flex;
-  flex-direction: column;
-  gap: 15px;
-}
-
-.knowledge-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px;
-  border-radius: 8px;
-  text-decoration: none;
-  color: inherit;
-  transition: background-color 0.3s ease;
-}
-
-.knowledge-item:hover {
-  background-color: #f8f9fa;
-}
-
-.knowledge-icon {
-  font-size: 1.5rem;
-}
-
-.knowledge-info {
-  flex: 1;
-}
-
-.knowledge-title {
-  font-weight: 500;
-  margin-bottom: 3px;
-  font-size: 0.95rem;
-}
-
-.knowledge-meta {
-  font-size: 0.8rem;
-  color: #6c757d;
-}
-
-.system-info {
-  display: flex;
-  flex-direction: column;
-  gap: 15px;
-}
-
-.info-item {
   display: flex;
   justify-content: space-between;
+  margin-top: 8px;
+  padding: 0 4px;
 }
+.hint { font-size: 0.72rem; color: var(--text-muted); }
+.powered-by { font-size: 0.72rem; color: var(--text-muted); font-weight: 500; letter-spacing: 0.5px; font-family: var(--font-mono); }
 
-.info-label {
-  color: #6c757d;
-  font-size: 0.9rem;
-}
-
-.info-value {
-  font-weight: 500;
-  font-size: 0.9rem;
-}
-
-.info-value.success {
-  color: #27AE60;
-}
-
-@media (max-width: 1200px) {
-  .sidebar-right {
-    display: none;
-  }
-}
-
+/* ===== Responsive ===== */
 @media (max-width: 768px) {
-  .sidebar {
-    display: none;
-  }
-  
-  .content-wrapper {
-    flex-direction: column;
-  }
-  
-  .chat-header {
-    padding: 15px;
-  }
-  
-  .chat-messages {
-    padding: 15px;
-  }
-  
-  .chat-input-area {
-    padding: 15px;
-  }
-  
-  .message {
-    max-width: 90%;
-  }
+  .sidebar { position: absolute; z-index: 20; height: 100%; }
+  .sidebar.collapsed { width: 0; }
+  .suggestion-grid { grid-template-columns: 1fr; }
+  .message { max-width: 92%; }
+  .chat-messages { padding: 16px; }
+  .chat-input-area { padding: 12px 16px 16px; }
 }
 </style>

@@ -1,311 +1,237 @@
 <template>
-  <div class="app-container">
-    <Header />
-    <main class="main-container">
-      <div class="dashboard-container">
-        <!-- Statistics Overview -->
-        <div class="stats-grid">
-          <div class="stat-card">
-            <div class="stat-header">
-              <div>
-                <div class="stat-label">今日查询次数</div>
-                <div class="stat-value">1,246</div>
-              </div>
-              <div class="stat-icon primary">📊</div>
+  <AppLayout>
+    <div class="dashboard">
+      <div class="dashboard-header">
+        <h1 class="page-title">数据看板</h1>
+        <p class="page-desc">系统运行状态与市场概览</p>
+      </div>
+
+      <!-- Stats Grid -->
+      <div class="stats-grid">
+        <div class="stat-card" v-for="(stat, i) in stats" :key="i" :style="{ animationDelay: i * 80 + 'ms' }">
+          <div class="stat-header">
+            <div>
+              <div class="stat-label">{{ stat.label }}</div>
+              <div class="stat-value data-value">{{ stat.value }}</div>
             </div>
-            <div class="stat-footer">
-              <span class="stat-trend trend-up">↑ 12.5%</span>
-              <span>较昨日</span>
-            </div>
-          </div>
-          
-          <div class="stat-card">
-            <div class="stat-header">
-              <div>
-                <div class="stat-label">文档处理数</div>
-                <div class="stat-value">89</div>
-              </div>
-              <div class="stat-icon success">📄</div>
-            </div>
-            <div class="stat-footer">
-              <span class="stat-trend trend-up">↑ 8.3%</span>
-              <span>较昨日</span>
+            <div class="stat-icon" :class="stat.iconClass">
+              <span>{{ stat.icon }}</span>
             </div>
           </div>
-          
-          <div class="stat-card">
-            <div class="stat-header">
-              <div>
-                <div class="stat-label">活跃用户</div>
-                <div class="stat-value">423</div>
-              </div>
-              <div class="stat-icon warning">👥</div>
-            </div>
-            <div class="stat-footer">
-              <span class="stat-trend trend-up">↑ 5.2%</span>
-              <span>较昨日</span>
-            </div>
-          </div>
-          
-          <div class="stat-card">
-            <div class="stat-header">
-              <div>
-                <div class="stat-label">系统响应时间</div>
-                <div class="stat-value">0.8s</div>
-              </div>
-              <div class="stat-icon danger">⚡</div>
-            </div>
-            <div class="stat-footer">
-              <span class="stat-trend trend-down">↓ 15%</span>
-              <span>优化提升</span>
-            </div>
+          <div class="stat-footer">
+            <span class="stat-trend" :class="stat.trendUp ? 'data-up' : 'data-down'">
+              {{ stat.trendUp ? '↑' : '↓' }} {{ stat.trend }}
+            </span>
+            <span class="stat-compare">{{ stat.compare }}</span>
           </div>
         </div>
+      </div>
 
-        <!-- Market Overview -->
-        <div class="panel-card">
-          <div class="panel-header">
-            <h3 class="panel-title">市场概览</h3>
-            <a href="#" class="view-all">查看全部</a>
-          </div>
-          <div class="market-list">
-            <div class="market-item">
-              <div class="market-info">
-                <span class="market-name">上证指数</span>
-                <span class="market-code">000001.SH</span>
-              </div>
-              <div class="market-price">
-                <div class="price-value">3,125.45</div>
-                <span class="price-change price-up">+1.23%</span>
-              </div>
+      <!-- Market Overview -->
+      <div class="panel-card">
+        <div class="panel-header">
+          <h3 class="panel-title">市场概览</h3>
+          <a href="#" class="panel-link">查看全部</a>
+        </div>
+        <div class="market-list">
+          <div class="market-item" v-for="(m, i) in markets" :key="i">
+            <div class="market-info">
+              <span class="market-name">{{ m.name }}</span>
+              <span class="market-code data-value">{{ m.code }}</span>
             </div>
-            <div class="market-item">
-              <div class="market-info">
-                <span class="market-name">深证成指</span>
-                <span class="market-code">399001.SZ</span>
-              </div>
-              <div class="market-price">
-                <div class="price-value">10,456.78</div>
-                <span class="price-change price-up">+0.89%</span>
-              </div>
-            </div>
-            <div class="market-item">
-              <div class="market-info">
-                <span class="market-name">创业板指</span>
-                <span class="market-code">399006.SZ</span>
-              </div>
-              <div class="market-price">
-                <div class="price-value">2,234.56</div>
-                <span class="price-change price-down">-0.45%</span>
-              </div>
+            <div class="market-price">
+              <div class="price-value data-value">{{ m.price }}</div>
+              <span class="price-change" :class="m.up ? 'data-up' : 'data-down'">
+                {{ m.up ? '+' : '' }}{{ m.change }}
+              </span>
             </div>
           </div>
         </div>
       </div>
-    </main>
-  </div>
+    </div>
+  </AppLayout>
 </template>
 
 <script>
-import Header from './Header.vue';
+import AppLayout from './AppLayout.vue'
+
 export default {
   name: 'Dashboard',
-  components: {
-    Header
+  components: { AppLayout },
+  data() {
+    return {
+      stats: [
+        { label: '今日查询次数', value: '1,246', icon: '📊', iconClass: 'icon-primary', trend: '12.5%', trendUp: true, compare: '较昨日' },
+        { label: '文档处理数', value: '89', icon: '📄', iconClass: 'icon-success', trend: '8.3%', trendUp: true, compare: '较昨日' },
+        { label: '活跃用户', value: '423', icon: '👥', iconClass: 'icon-warning', trend: '5.2%', trendUp: true, compare: '较昨日' },
+        { label: '系统响应时间', value: '0.8s', icon: '⚡', iconClass: 'icon-danger', trend: '15%', trendUp: false, compare: '优化提升' },
+      ],
+      markets: [
+        { name: '上证指数', code: '000001.SH', price: '3,125.45', change: '1.23%', up: true },
+        { name: '深证成指', code: '399001.SZ', price: '10,456.78', change: '0.89%', up: true },
+        { name: '创业板指', code: '399006.SZ', price: '2,234.56', change: '-0.45%', up: false },
+      ]
+    }
   }
-};
+}
 </script>
 
 <style scoped>
-.app-container {
-  display: flex;
-  flex-direction: column;
-  min-height: 100vh;
-}
-
-.main-container {
-  flex: 1;
-  padding: 20px;
-  background-color: #f5f7fa;
-}
-
-.dashboard-container {
+.dashboard {
   max-width: 1200px;
   margin: 0 auto;
+  padding: var(--space-lg);
 }
 
-/* Statistics Cards */
+.dashboard-header {
+  margin-bottom: var(--space-xl);
+}
+
+.page-title {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: var(--space-xs);
+}
+
+.page-desc {
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+}
+
+/* Stats Grid */
 .stats-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-  gap: 1.5rem;
-  margin-bottom: 2rem;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--space-md);
+  margin-bottom: var(--space-xl);
 }
 
 .stat-card {
-  background: white;
-  border-radius: 16px;
-  padding: 1.5rem;
-  box-shadow: var(--shadow);
-  transition: transform 0.3s ease;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: var(--space-lg);
+  box-shadow: var(--shadow-sm);
+  transition: all var(--transition-normal);
+  animation: fadeInUp 0.4s ease both;
 }
-
 .stat-card:hover {
-  transform: translateY(-5px);
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-md), var(--shadow-glow);
 }
 
 .stat-header {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  margin-bottom: 1rem;
+  margin-bottom: var(--space-md);
 }
 
 .stat-label {
-  color: #6c757d;
-  font-size: 0.9rem;
-  margin-bottom: 0.5rem;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  margin-bottom: var(--space-xs);
 }
 
 .stat-value {
-  font-size: 2rem;
+  font-size: 1.8rem;
   font-weight: 700;
-  color: var(--dark-color);
+  color: var(--text-primary);
 }
 
 .stat-icon {
-  width: 50px;
-  height: 50px;
-  border-radius: 12px;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-md);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.5rem;
+  font-size: 1.3rem;
 }
-
-.stat-icon.primary {
-  background: rgba(74, 144, 226, 0.1);
-  color: var(--primary-color);
-}
-
-.stat-icon.success {
-  background: rgba(92, 184, 92, 0.1);
-  color: var(--secondary-color);
-}
-
-.stat-icon.warning {
-  background: rgba(240, 173, 78, 0.1);
-  color: var(--warning-color);
-}
-
-.stat-icon.danger {
-  background: rgba(217, 83, 79, 0.1);
-  color: var(--danger-color);
-}
+.icon-primary { background: rgba(9, 105, 218, 0.1); }
+.icon-success { background: rgba(26, 127, 55, 0.1); }
+.icon-warning { background: rgba(191, 135, 0, 0.1); }
+.icon-danger { background: rgba(207, 34, 46, 0.1); }
 
 .stat-footer {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  margin-top: 1rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--border-color);
-  font-size: 0.85rem;
+  gap: var(--space-sm);
+  margin-top: var(--space-md);
+  padding-top: var(--space-md);
+  border-top: 1px solid var(--border-subtle);
+  font-size: 0.8rem;
 }
 
 .stat-trend {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
   font-weight: 600;
+  font-family: var(--font-mono);
 }
 
-.trend-up {
-  color: var(--secondary-color);
+.stat-compare {
+  color: var(--text-muted);
 }
 
-.trend-down {
-  color: var(--danger-color);
-}
-
-/* Market Overview */
+/* Market Panel */
 .panel-card {
-  background: white;
-  border-radius: 20px;
-  padding: 1.5rem;
-  box-shadow: var(--shadow);
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: var(--space-lg);
+  box-shadow: var(--shadow-sm);
 }
 
 .panel-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 1rem;
+  margin-bottom: var(--space-md);
 }
 
 .panel-title {
+  font-family: var(--font-display);
   font-size: 1.1rem;
   font-weight: 600;
-  color: var(--dark-color);
+  color: var(--text-primary);
 }
 
-.view-all {
-  color: var(--primary-color);
+.panel-link {
+  color: var(--accent-primary);
   text-decoration: none;
-  font-size: 0.9rem;
+  font-size: 0.85rem;
 }
+.panel-link:hover { text-decoration: underline; }
 
 .market-item {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 0.75rem 0;
-  border-bottom: 1px solid var(--border-color);
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border-subtle);
 }
+.market-item:last-child { border-bottom: none; }
 
-.market-item:last-child {
-  border-bottom: none;
-}
+.market-info { display: flex; flex-direction: column; gap: 2px; }
+.market-name { font-weight: 600; color: var(--text-primary); font-size: 0.9rem; }
+.market-code { font-size: 0.75rem; color: var(--text-muted); }
 
-.market-info {
-  display: flex;
-  flex-direction: column;
-}
-
-.market-name {
-  font-weight: 600;
-  color: var(--dark-color);
-}
-
-.market-code {
-  font-size: 0.85rem;
-  color: #6c757d;
-}
-
-.market-price {
-  text-align: right;
-}
-
-.price-value {
-  font-size: 1.1rem;
-  font-weight: 600;
-}
-
+.market-price { text-align: right; }
+.price-value { font-size: 1.05rem; font-weight: 600; color: var(--text-primary); }
 .price-change {
-  font-size: 0.85rem;
-  padding: 0.2rem 0.5rem;
-  border-radius: 4px;
-  margin-top: 0.2rem;
+  font-size: 0.8rem;
+  font-family: var(--font-mono);
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  margin-top: 2px;
   display: inline-block;
 }
+.data-up { color: var(--accent-success); background: rgba(26, 127, 55, 0.08); }
+.data-down { color: var(--accent-danger); background: rgba(207, 34, 46, 0.08); }
 
-.price-up {
-  color: var(--danger-color);
-  background: rgba(217, 83, 79, 0.1);
-}
-
-.price-down {
-  color: var(--secondary-color);
-  background: rgba(92, 184, 92, 0.1);
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 </style>

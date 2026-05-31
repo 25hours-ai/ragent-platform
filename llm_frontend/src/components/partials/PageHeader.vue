@@ -9,31 +9,24 @@
 export default {
   name: 'PageHeader',
   props: {
-    title: {
-      type: String,
-      required: true
-    },
-    description: {
-      type: String,
-      required: true
-    }
+    title: { type: String, required: true },
+    description: { type: String, required: true }
   }
-};
+}
 </script>
 
 <style scoped>
-.page-header {
-  margin-bottom: 30px;
-}
-
+.page-header { margin-bottom: var(--space-xl); }
 .page-header h1 {
-  font-size: 2rem;
-  color: #2c3e50;
-  margin: 0 0 10px 0;
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin: 0 0 var(--space-xs) 0;
 }
-
 .page-header p {
-  color: #6c757d;
+  color: var(--text-secondary);
   margin: 0;
+  font-size: 0.9rem;
 }
 </style>
