@@ -10,15 +10,15 @@ import os
 from pathlib import Path
 
 # 添加项目根目录到Python路径，确保可以正确导入项目模块
-project_root = Path(__file__).parent
+project_root = Path(__file__).parent.parent
 sys.path.insert(0, str(project_root))
 
 # 导入数据库引擎和基础类，用于创建表结构
 from app.core.database import engine, Base
-# 导入所有需要创建表的模型类
 from app.models.user import User
 from app.models.conversation import Conversation
 from app.models.message import Message
+from app.models.refresh_token import RefreshToken
 # 导入日志记录器
 from app.core.logger import get_logger
 

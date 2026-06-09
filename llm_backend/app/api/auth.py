@@ -2,20 +2,22 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import OAuth2PasswordBearer
 
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
 
 from app.core.database import get_db
-from app.core.security import create_access_token, create_refresh_token, get_current_user, decode_token
+from app.core.security import create_access_token, create_refresh_token, get_current_user, decode_token, hash_token
 
 from app.schemas.user import UserCreate, UserResponse, Token, UserLogin, ChangePasswordRequest, RefreshTokenRequest
 
 from app.services.user_service import UserService
 from app.services.email_service import EmailService
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from app.core.config import settings
 
 from app.models.user import User
+from app.models.refresh_token import RefreshToken
 from pydantic import BaseModel
 import secrets
 
@@ -46,7 +48,7 @@ async def register(user_data: UserCreate, db: AsyncSession = Depends(get_db)):
 async def login(user_data: UserLogin, db: AsyncSession = Depends(get_db)):
     user_service = UserService(db)
     user = await user_service.authenticate_user(
-        user_data.email, 
+        user_data.email,
         user_data.password
     )
     if not user:
@@ -55,19 +57,31 @@ async def login(user_data: UserLogin, db: AsyncSession = Depends(get_db)):
             detail="Incorrect email or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    
+
     access_token_expires = timedelta(
         minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES
     )
     access_token = create_access_token(
-        data={"sub": user.email}, 
+        data={"sub": user.email},
         expires_delta=access_token_expires
     )
     refresh_token = create_refresh_token(
         data={"sub": user.email}
     )
+
+    refresh_token_hash = hash_token(refresh_token)
+    expires_at = datetime.utcnow() + timedelta(hours=settings.REFRESH_TOKEN_EXPIRE_HOURS)
+    db_refresh_token = RefreshToken(
+        token_hash=refresh_token_hash,
+        user_id=user.id,
+        expires_at=expires_at,
+        device_info=None
+    )
+    db.add(db_refresh_token)
+    await db.commit()
+
     return {
-        "access_token": access_token, 
+        "access_token": access_token,
         "refresh_token": refresh_token,
         "token_type": "bearer"
     }
@@ -156,7 +170,7 @@ async def refresh_token(request: RefreshTokenRequest, db: AsyncSession = Depends
             detail="Invalid or expired refresh token",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    
+
     token_type = payload.get("type")
     if token_type != "refresh":
         raise HTTPException(
@@ -164,7 +178,7 @@ async def refresh_token(request: RefreshTokenRequest, db: AsyncSession = Depends
             detail="Not a refresh token",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    
+
     email: str = payload.get("sub")
     if email is None:
         raise HTTPException(
@@ -172,8 +186,30 @@ async def refresh_token(request: RefreshTokenRequest, db: AsyncSession = Depends
             detail="Invalid refresh token",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    
-    # 验证用户仍然存在
+
+    token_hash = hash_token(request.refresh_token)
+    db_token = await db.execute(
+        select(RefreshToken).where(
+            RefreshToken.token_hash == token_hash,
+            RefreshToken.is_revoked == False
+        )
+    )
+    db_token = db_token.scalar_one_or_none()
+
+    if db_token is None:
+        raise HTTPException(
+            status_code=401,
+            detail="Refresh token has been revoked or does not exist",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    if not db_token.is_valid():
+        raise HTTPException(
+            status_code=401,
+            detail="Refresh token has expired",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
     user_service = UserService(db)
     user = await user_service.get_user_by_email(email)
     if user is None:
@@ -182,7 +218,10 @@ async def refresh_token(request: RefreshTokenRequest, db: AsyncSession = Depends
             detail="User not found",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    
+
+    db_token.revoke()
+    await db.commit()
+
     access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     new_access_token = create_access_token(
         data={"sub": user.email},
@@ -191,8 +230,53 @@ async def refresh_token(request: RefreshTokenRequest, db: AsyncSession = Depends
     new_refresh_token = create_refresh_token(
         data={"sub": user.email}
     )
+
+    new_refresh_token_hash = hash_token(new_refresh_token)
+    expires_at = datetime.utcnow() + timedelta(hours=settings.REFRESH_TOKEN_EXPIRE_HOURS)
+    db_new_refresh_token = RefreshToken(
+        token_hash=new_refresh_token_hash,
+        user_id=user.id,
+        expires_at=expires_at,
+        device_info=None
+    )
+    db.add(db_new_refresh_token)
+    await db.commit()
+
     return {
         "access_token": new_access_token,
         "refresh_token": new_refresh_token,
         "token_type": "bearer"
     }
+
+
+@router.post("/logout")
+async def logout(
+    request: RefreshTokenRequest,
+    db: AsyncSession = Depends(get_db)
+):
+    """登出：撤销当前 refresh token"""
+    token_hash = hash_token(request.refresh_token)
+    db_token = await db.execute(
+        select(RefreshToken).where(
+            RefreshToken.token_hash == token_hash,
+            RefreshToken.is_revoked == False
+        )
+    )
+    db_token = db_token.scalar_one_or_none()
+
+    if db_token:
+        db_token.revoke()
+        await db.commit()
+
+    return {"message": "Logged out successfully"}
+
+
+@router.post("/logout-all")
+async def logout_all(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """登出所有设备：撤销用户所有 refresh tokens"""
+    user_service = UserService(db)
+    revoked_count = await user_service.revoke_all_refresh_tokens(current_user.id)
+    return {"message": f"Logged out from {revoked_count} devices"}

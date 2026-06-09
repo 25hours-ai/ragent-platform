@@ -53,6 +53,18 @@ class Settings(BaseSettings):
     ZHIPU_API_KEY: str = ""
     ZHIPU_BASE_URL: str = "https://open.bigmodel.cn/api/paas/v4/"
     ZHIPU_MODEL: str = "glm-4.5"
+    
+    # XiaomiMimo settings (用于 LangExtract 实体抽取)
+    MIMO_API_KEY: str = ""
+    MIMO_BASE_URL: str = "https://token-plan-cn.xiaomimimo.com/v1"
+    MIMO_MODEL: str = "mimo-v2.5-pro"
+    
+    # Neo4j 图谱数据库
+    NEO4J_URI: str = "bolt://127.0.0.1:7687"
+    NEO4J_USER: str = "neo4j"
+    NEO4J_PASSWORD: str = "password"
+    NEO4J_DATABASE: str = "neo4j"
+    
     # Service selection
     CHAT_SERVICE: ServiceType = ServiceType.OLLAMA
     REASON_SERVICE: ServiceType = ServiceType.OLLAMA
@@ -72,8 +84,8 @@ class Settings(BaseSettings):
     # JWT settings
     SECRET_KEY: str = "your-secret-key"  # 在生产环境中使用安全的密钥
     ALGORITHM: str = "HS256"
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
-    REFRESH_TOKEN_EXPIRE_HOURS: int = 4
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
+    REFRESH_TOKEN_EXPIRE_HOURS: int = 12
     
     # Embedding settings 
     EMBEDDING_TYPE: str = "ollama"  # ollama, huggingface, openai, custom 或 vllm

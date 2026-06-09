@@ -78,9 +78,9 @@ export default {
 
 <style scoped>
 .dashboard {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: var(--space-lg);
+  width: 100%;
+  padding: var(--space-lg) var(--space-xl);
+  box-sizing: border-box;
 }
 
 .dashboard-header {

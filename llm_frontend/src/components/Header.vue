@@ -31,6 +31,12 @@
               PDF解析预览
             </router-link>
           </li>
+          <li>
+            <router-link to="/knowledge-graph" :class="{ active: isActive('/knowledge-graph') }">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="5" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="18" r="2"/><line x1="12" y1="7" x2="5" y2="16"/><line x1="12" y1="7" x2="19" y2="16"/><line x1="5" y1="16" x2="19" y2="16"/></svg>
+              知识图谱
+            </router-link>
+          </li>
         </ul>
       </div>
       <div class="nav-right">

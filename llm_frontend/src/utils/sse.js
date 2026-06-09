@@ -19,7 +19,10 @@ export function feedSseBuffer(buffer, onEvent) {
 
     try {
       const data = JSON.parse(payload)
-      if (data.error != null && data.error !== '') {
+      // 支持带 type 字段的自定义事件（如 PDF 对比流式解析）
+      if (data.type) {
+        onEvent({ type: data.type, data })
+      } else if (data.error != null && data.error !== '') {
         onEvent({ type: 'error', value: String(data.error) })
       } else if (data.response != null && data.response !== '') {
         onEvent({ type: 'response', value: String(data.response) })
@@ -35,16 +38,21 @@ export function feedSseBuffer(buffer, onEvent) {
 /**
  * 消费 fetch 返回的 text/event-stream 响应体
  * @param {Response} response
- * @param {{ onDelta: (text: string) => void, onError: (msg: string) => void }} handlers
+ * @param {{ onDelta: (text: string) => void, onError: (msg: string) => void, onEvent: (evt: object) => void }} handlers
  * @returns {Promise<{ error?: string }>}
  */
-export async function consumeSseResponse(response, { onDelta, onError }) {
+export async function consumeSseResponse(response, { onDelta, onError, onEvent }) {
   const reader = response.body.getReader()
   const decoder = new TextDecoder('utf-8')
   let buffer = ''
   let fatalError = null
 
   const handleEvent = (evt) => {
+    // 自定义事件（带 type 字段）优先分发到 onEvent
+    if (evt.type && evt.data && !['response', 'error'].includes(evt.type)) {
+      onEvent?.(evt)
+      return
+    }
     if (evt.type === 'error') {
       fatalError = evt.value
       onError?.(evt.value)

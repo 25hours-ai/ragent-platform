@@ -1,6 +1,7 @@
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, or_
+from sqlalchemy import select, or_, update
 from app.models.user import User
+from app.models.refresh_token import RefreshToken
 from app.schemas.user import UserCreate
 from app.core.hashing import get_password_hash, verify_password
 from datetime import datetime
@@ -102,6 +103,37 @@ class UserService:
         # 更新密码
         user.password_hash = get_password_hash(new_password)
         await self.db.commit()
-        
+
         logger.info(f"User {user_id} password changed successfully")
         return True
+
+    async def revoke_all_refresh_tokens(self, user_id: int) -> int:
+        """撤销用户所有 refresh tokens（用于登出所有设备）"""
+        result = await self.db.execute(
+            update(RefreshToken)
+            .where(
+                RefreshToken.user_id == user_id,
+                RefreshToken.is_revoked == False
+            )
+            .values(is_revoked=True, revoked_at=datetime.utcnow())
+        )
+        await self.db.commit()
+        revoked_count = result.rowcount
+        logger.info(f"User {user_id} revoked {revoked_count} refresh tokens")
+        return revoked_count
+
+    async def cleanup_expired_tokens(self) -> int:
+        """清理所有已过期的 refresh tokens"""
+        result = await self.db.execute(
+            update(RefreshToken)
+            .where(
+                RefreshToken.expires_at < datetime.utcnow(),
+                RefreshToken.is_revoked == False
+            )
+            .values(is_revoked=True, revoked_at=datetime.utcnow())
+        )
+        await self.db.commit()
+        cleaned_count = result.rowcount
+        if cleaned_count > 0:
+            logger.info(f"Cleaned up {cleaned_count} expired refresh tokens")
+        return cleaned_count

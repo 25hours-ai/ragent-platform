@@ -10,6 +10,7 @@ import Dashboard from '@/components/Dashboard.vue'
 import Header from '@/components/Header.vue'
 import ChangePassword from '@/components/ChangePassword.vue'
 import PdfMineruCompare from '@/components/PdfMineruCompare.vue'
+import KnowledgeGraph from '@/components/KnowledgeGraph.vue'
 import { isLoggedIn } from '@/utils/auth'
 
 const routes = [
@@ -41,6 +42,14 @@ const routes = [
     path: '/pdf-compare',
     name: 'PdfMineruCompare',
     component: PdfMineruCompare,
+    meta: {
+      requiresAuth: true
+    }
+  },
+  {
+    path: '/knowledge-graph',
+    name: 'KnowledgeGraph',
+    component: KnowledgeGraph,
     meta: {
       requiresAuth: true
     }

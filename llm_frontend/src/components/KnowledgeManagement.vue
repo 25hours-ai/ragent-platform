@@ -99,7 +99,7 @@ export default {
 </script>
 
 <style scoped>
-.knowledge { max-width: 1200px; margin: 0 auto; padding: var(--space-lg); }
+.knowledge { width: 100%; padding: var(--space-lg) var(--space-xl); box-sizing: border-box; }
 .content-grid { display: grid; grid-template-columns: 2fr 1fr; gap: var(--space-lg); }
 .hidden-input { display: none; }
 .toast-msg { padding: 12px 16px; border-radius: var(--radius-md); margin-bottom: var(--space-md); font-size: 0.9rem; }

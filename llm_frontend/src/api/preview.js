@@ -40,6 +40,20 @@ export async function compareParsing(file) {
 }
 
 /**
+ * 流式对比解析（SSE）
+ * @param {File} file - PDF 文件
+ * @returns {Promise<Response>} 原始 Response 对象，用于流式消费
+ */
+export async function compareParsingStream(file) {
+  const formData = new FormData()
+  formData.append('file', file)
+  return authFetch(`${BASE}/compare-stream`, {
+    method: 'POST',
+    body: formData
+  }, { rawResponse: true })
+}
+
+/**
  * 获取 PDF 文件统计信息
  * @param {string} filename - 文件名
  */

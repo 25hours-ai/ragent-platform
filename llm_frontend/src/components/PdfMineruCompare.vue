@@ -1,8 +1,9 @@
 <template>
+  <AppLayout>
   <div class="pdf-compare-container">
     <div class="compare-header">
       <h2>PDF 解析效果对比</h2>
-      <p class="subtitle">上传 PDF 文件，对比原始解析与 MinerU 解析效果</p>
+      <p class="subtitle">上传 PDF 文件，对比原始解析与结构化解析效果（原生PDF用PyMuPDF，扫描件用MinerU OCR）</p>
     </div>
 
     <!-- 上传区域 -->
@@ -28,22 +29,21 @@
         <p class="file-hint">支持 PDF 文件，大小限制 50MB</p>
       </div>
 
-      <!-- MinerU 状态 -->
-      <div class="mineru-status" :class="{ 'available': mineruStatus.available }">
-        <span class="status-icon">{{ mineruStatus.available ? '✅' : '⚠️' }}</span>
+      <!-- MinerU 状态（仅不可用时显示警告） -->
+      <div v-if="!mineruStatus.available" class="mineru-status">
+        <span class="status-icon">⚠️</span>
         <span>{{ mineruStatus.message }}</span>
       </div>
     </div>
 
-    <!-- 加载状态 -->
-    <div v-if="loading" class="loading-section">
-      <div class="loading-spinner"></div>
-      <p>正在解析文件，请稍候...</p>
-      <p class="loading-detail">{{ loadingStatus }}</p>
+    <!-- 加载状态（仅在原始文本未就绪时显示） -->
+    <div v-if="loading && !rawTextReady" class="loading-section">
+      <div class="loading-spinner small"></div>
+      <p>{{ loadingStatus || '正在解析文件...' }}</p>
     </div>
 
-    <!-- 对比结果 -->
-    <div v-else-if="compareResult" class="compare-result">
+    <!-- 对比结果（原始文本就绪后立即显示） -->
+    <div v-if="compareResult" class="compare-result">
       <!-- 统计信息 -->
       <div class="stats-cards">
         <div class="stat-card original">
@@ -56,13 +56,19 @@
           </div>
         </div>
         <div class="stat-card mineru">
-          <h4>MinerU 解析</h4>
-          <div class="stat-value">{{ compareResult.mineru_stats.page_count }}</div>
-          <div class="stat-label">总页数</div>
-          <div class="stat-detail">
-            表格数: {{ compareResult.mineru_stats.table_count }}<br>
-            图片数: {{ compareResult.mineru_stats.image_count }}<br>
-            字符数: {{ compareResult.mineru_stats.total_chars.toLocaleString() }}
+          <h4>{{ parsedReady ? parsedMethodLabel : '结构化解析' }}</h4>
+          <div v-if="parsedReady">
+            <div class="stat-value">{{ compareResult.mineru_stats.page_count }}</div>
+            <div class="stat-label">总页数</div>
+            <div class="stat-detail">
+              表格数: {{ compareResult.mineru_stats.table_count }}<br>
+              图片数: {{ compareResult.mineru_stats.image_count }}<br>
+              字符数: {{ compareResult.mineru_stats.total_chars.toLocaleString() }}
+            </div>
+          </div>
+          <div v-else class="stat-loading">
+            <div class="loading-spinner small"></div>
+            <span>解析中...</span>
           </div>
         </div>
         <div class="stat-card improvement">
@@ -84,11 +90,11 @@
           >
             并排对比
           </button>
-          <button 
+          <button
             :class="{ active: activeTab === 'minerU' }"
             @click="activeTab = 'minerU'"
           >
-            MinerU 效果
+            {{ parsedMethodLabel }} 效果
           </button>
         </div>
 
@@ -105,22 +111,33 @@
           </div>
           <div class="preview-pane mineru">
             <div class="pane-header">
-              <h4>MinerU 解析 (Markdown)</h4>
-              <span class="char-count">{{ compareResult.mineru_text.length }} 字符</span>
+              <h4>{{ parsedMethodLabel }} (Markdown)</h4>
+              <span v-if="parsedReady" class="char-count">{{ compareResult.mineru_text.length }} 字符</span>
+              <span v-else class="char-count loading-text">解析中...</span>
             </div>
             <div class="pane-content markdown-content">
-              <MarkdownPreview 
-                :content="compareResult.mineru_text" 
+              <div v-if="!parsedReady" class="pane-loading">
+                <div class="loading-spinner small"></div>
+                <p>{{ loadingStatus || '正在结构化解析...' }}</p>
+              </div>
+              <MarkdownPreview
+                v-else
+                :content="compareResult.mineru_text"
                 :filename="selectedFile?.name || 'document'"
               />
             </div>
           </div>
         </div>
 
-        <!-- MinerU 单独展示 -->
+        <!-- 结构化解析单独展示 -->
         <div v-show="activeTab === 'minerU'" class="mineru-only">
-          <MarkdownPreview 
-            :content="compareResult.mineru_text" 
+          <div v-if="!parsedReady" class="pane-loading">
+            <div class="loading-spinner small"></div>
+            <p>{{ loadingStatus || '正在结构化解析...' }}</p>
+          </div>
+          <MarkdownPreview
+            v-else
+            :content="compareResult.mineru_text"
             :filename="selectedFile?.name || 'document'"
           />
         </div>
@@ -164,15 +181,19 @@
       </div>
     </div>
   </div>
+  </AppLayout>
 </template>
 
 <script>
+import AppLayout from './AppLayout.vue'
 import MarkdownPreview from './MarkdownPreview.vue'
-import { getMineruStatus, compareParsing, parsePdfPreview } from '@/api/preview.js'
+import { getMineruStatus, compareParsingStream } from '@/api/preview.js'
+import { consumeSseResponse } from '@/utils/sse'
 
 export default {
   name: 'PdfMineruCompare',
   components: {
+    AppLayout,
     MarkdownPreview
   },
   data() {
@@ -186,10 +207,18 @@ export default {
       loading: false,
       loadingStatus: '',
       compareResult: null,
-      activeTab: 'sideBySide'
+      activeTab: 'sideBySide',
+      rawTextReady: false,
+      parsedReady: false
     }
   },
   computed: {
+    parsedMethodLabel() {
+      if (!this.compareResult) return 'MinerU 解析'
+      return this.compareResult.parse_method === 'pymupdf'
+        ? 'PyMuPDF 结构化解析'
+        : 'MinerU OCR 解析'
+    },
     improvementRatio() {
       if (!this.compareResult) return '-'
       const { original_stats, mineru_stats } = this.compareResult
@@ -238,20 +267,70 @@ export default {
         alert('文件大小不能超过 50MB')
         return
       }
-      
+
       this.selectedFile = file
       this.loading = true
       this.loadingStatus = '正在上传文件...'
-      
+      this.rawTextReady = false
+      this.parsedReady = false
+      this.compareResult = null
+
       try {
-        this.loadingStatus = '正在进行解析对比...'
-        const result = await compareParsing(file)
-        this.compareResult = result
-        this.activeTab = 'sideBySide'
+        this.loadingStatus = '正在检测 PDF 类型...'
+        const response = await compareParsingStream(file)
+
+        if (!response.ok) {
+          throw new Error(`服务器错误: ${response.status}`)
+        }
+
+        await consumeSseResponse(response, {
+          onDelta: (text) => {
+            // consumeSseResponse 只处理 response 类型，自定义事件走 onEvent
+          },
+          onError: (msg) => {
+            alert(`解析错误: ${msg}`)
+          },
+          onEvent: (evt) => {
+            if (evt.type === 'status') {
+              this.loadingStatus = evt.data.message
+            } else if (evt.type === 'raw_text') {
+              // 原始文本就绪，立即展示
+              this.compareResult = {
+                success: true,
+                filename: file.filename || file.name,
+                original_text: evt.data.text,
+                mineru_text: '',
+                original_stats: evt.data.stats,
+                mineru_stats: { page_count: 0, table_count: 0, image_count: 0, total_chars: 0 },
+                improvement: '',
+                detection_info: evt.data.detection_info || '',
+                parse_method: '',
+                markdown_filename: ''
+              }
+              this.rawTextReady = true
+              this.loadingStatus = '正在结构化解析...'
+            } else if (evt.type === 'parsed') {
+              // 结构化解析完成
+              if (this.compareResult) {
+                this.compareResult.mineru_text = evt.data.text
+                this.compareResult.mineru_stats = evt.data.stats
+                this.compareResult.parse_method = evt.data.parse_method
+                this.compareResult.improvement = evt.data.improvement
+                this.compareResult.markdown_filename = evt.data.markdown_filename
+              }
+              this.parsedReady = true
+              this.loading = false
+              this.loadingStatus = ''
+            } else if (evt.type === 'error') {
+              alert(`解析错误: ${evt.data.message}`)
+              this.loading = false
+              this.loadingStatus = ''
+            }
+          }
+        })
       } catch (err) {
         console.error('解析失败:', err)
         alert(`解析失败: ${err.message}`)
-      } finally {
         this.loading = false
         this.loadingStatus = ''
       }
@@ -260,20 +339,34 @@ export default {
       this.selectedFile = null
       this.compareResult = null
       this.activeTab = 'sideBySide'
+      this.rawTextReady = false
+      this.parsedReady = false
     },
-    downloadMarkdown() {
+    async downloadMarkdown() {
       if (!this.compareResult) return
-      
-      const content = this.compareResult.mineru_text
-      const blob = new Blob([content], { type: 'text/markdown' })
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `${this.selectedFile?.name?.replace('.pdf', '') || 'document'}_mineru.md`
-      document.body.appendChild(a)
-      a.click()
-      document.body.removeChild(a)
-      URL.revokeObjectURL(url)
+
+      const mdFilename = this.compareResult.markdown_filename
+      if (!mdFilename) {
+        alert('Markdown 文件未生成，无法下载')
+        return
+      }
+
+      try {
+        const res = await fetch(`/api/preview/markdown/${encodeURIComponent(mdFilename)}`)
+        if (!res.ok) throw new Error('下载失败')
+        const blob = await res.blob()
+        const url = URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = url
+        a.download = mdFilename
+        document.body.appendChild(a)
+        a.click()
+        document.body.removeChild(a)
+        URL.revokeObjectURL(url)
+      } catch (err) {
+        console.error('下载失败:', err)
+        alert('下载失败: ' + err.message)
+      }
     }
   }
 }
@@ -281,8 +374,8 @@ export default {
 
 <style scoped>
 .pdf-compare-container {
-  max-width: 1400px;
-  margin: 0 auto;
+  width: 100%;
+  box-sizing: border-box;
   padding: var(--space-lg);
 }
 
@@ -304,15 +397,20 @@ export default {
 }
 
 /* Upload */
-.upload-section { margin-bottom: var(--space-lg); }
+.upload-section { margin-bottom: var(--space-md); }
 
 .upload-zone {
   border: 2px dashed var(--border-color);
   border-radius: var(--radius-lg);
-  padding: 50px var(--space-lg);
+  padding: var(--space-lg) var(--space-lg);
   text-align: center;
   background: var(--bg-tertiary);
   transition: all var(--transition-normal);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-md);
+  flex-wrap: wrap;
 }
 
 .upload-zone.drag-over {
@@ -321,29 +419,29 @@ export default {
   box-shadow: var(--shadow-glow, 0 0 12px rgba(0,0,0,0.06));
 }
 
-.upload-icon { font-size: 3rem; margin-bottom: var(--space-sm); }
+.upload-icon { font-size: 1.8rem; }
 
-.upload-zone p { margin: var(--space-xs) 0; color: var(--text-secondary); }
+.upload-zone p { margin: 0; color: var(--text-secondary); font-size: 0.9rem; }
 
 .upload-btn {
   display: inline-block;
-  padding: 10px var(--space-lg);
+  padding: 6px var(--space-md);
   background: var(--accent-primary);
   color: var(--text-inverse, #fff);
   border-radius: var(--radius-md);
   cursor: pointer;
   font-weight: 500;
-  margin: var(--space-sm) 0;
   transition: all var(--transition-fast);
+  font-size: 0.9rem;
 }
 
 .upload-btn:hover { opacity: 0.9; }
 
-.file-hint { font-size: 0.85rem; color: var(--text-muted); }
+.file-hint { font-size: 0.8rem; color: var(--text-muted); }
 
 .mineru-status {
   margin-top: var(--space-sm);
-  padding: 10px var(--space-md);
+  padding: 8px var(--space-md);
   border-radius: var(--radius-md);
   background: rgba(191,135,0,0.08);
   border: 1px solid rgba(191,135,0,0.25);
@@ -351,19 +449,13 @@ export default {
   display: flex;
   align-items: center;
   gap: var(--space-sm);
-  font-size: 0.9rem;
+  font-size: 0.85rem;
 }
 
-.mineru-status.available {
-  background: rgba(26,127,55,0.08);
-  border-color: rgba(26,127,55,0.25);
-  color: var(--accent-success);
-}
-
-.status-icon { font-size: 1.1rem; }
+.status-icon { font-size: 1rem; }
 
 /* Loading */
-.loading-section { text-align: center; padding: 60px var(--space-lg); }
+.loading-section { text-align: center; padding: 40px var(--space-lg); }
 
 .loading-spinner {
   width: 44px;
@@ -375,9 +467,39 @@ export default {
   margin: 0 auto var(--space-md);
 }
 
+.loading-spinner.small {
+  width: 24px;
+  height: 24px;
+  border-width: 2px;
+  margin: 0 auto var(--space-sm);
+}
+
 @keyframes spin { to { transform: rotate(360deg); } }
 
 .loading-detail { color: var(--text-muted); font-size: 0.9rem; }
+
+.loading-text { color: var(--accent-primary); font-style: italic; }
+
+.pane-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  min-height: 200px;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.stat-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-md) 0;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
 
 /* Stats */
 .stats-cards {
@@ -439,6 +561,8 @@ export default {
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sm);
   overflow: hidden;
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .tabs-header {
@@ -469,9 +593,13 @@ export default {
   display: grid;
   grid-template-columns: 1fr 1fr;
   min-height: 500px;
+  width: 100%;
 }
 
-.preview-pane { border-right: 1px solid var(--border-subtle); }
+.preview-pane {
+  border-right: 1px solid var(--border-subtle);
+  min-width: 0;
+}
 .preview-pane:last-child { border-right: none; }
 
 .pane-header {
