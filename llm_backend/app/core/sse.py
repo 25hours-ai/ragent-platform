@@ -16,6 +16,11 @@ def format_sse_error(message: str) -> str:
     return format_sse_data({"error": message})
 
 
+def format_sse_progress(status: str, message: str) -> str:
+    """v2.4: 处理后端进度通知（如：正在分析、正在检索...）"""
+    return format_sse_data({"type": "progress", "status": status, "message": message})
+
+
 async def stream_text_as_sse(
     text: str,
     chunk_size: int = 1,

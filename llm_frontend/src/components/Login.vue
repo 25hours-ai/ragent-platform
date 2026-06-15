@@ -46,6 +46,12 @@
           <span v-else>登录中...</span>
         </button>
 
+        <div v-if="sessionExpired" class="alert alert-expired">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align: middle; margin-right: 6px;">
+            <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+          </svg>
+          登录已过期，请重新登录
+        </div>
         <div v-if="errorMessage" class="alert alert-error">{{ errorMessage }}</div>
       </form>
 
@@ -73,7 +79,19 @@ export default {
     return {
       loginForm: { email: '', password: '', rememberMe: false },
       loading: false,
-      errorMessage: ''
+      errorMessage: '',
+      sessionExpired: false
+    }
+  },
+  created() {
+    // 检测是否因登录过期被踢出
+    if (this.$route.query.expired === '1' || sessionStorage.getItem('session_expired') === '1') {
+      this.sessionExpired = true
+      sessionStorage.removeItem('session_expired')
+      // 清理 URL 中的 expired 参数（不触发导航）
+      const query = { ...this.$route.query }
+      delete query.expired
+      this.$router.replace({ query }).catch(() => {})
     }
   },
   methods: {
@@ -307,6 +325,14 @@ export default {
   background: rgba(207, 34, 46, 0.08);
   color: var(--accent-danger);
   border: 1px solid rgba(207, 34, 46, 0.15);
+}
+
+.alert-expired {
+  background: rgba(207, 34, 46, 0.1);
+  color: var(--accent-danger);
+  border: 1px solid var(--accent-danger);
+  font-weight: 600;
+  font-size: 0.9rem;
 }
 
 /* Divider */

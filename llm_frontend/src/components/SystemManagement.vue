@@ -97,6 +97,17 @@
                 <input type="number" class="form-input" v-model="config.sessionTimeout" min="1" max="1440" />
               </div>
             </div>
+
+            <div class="config-section">
+              <h3 class="config-heading">RAG 检索设置</h3>
+              <div class="form-group">
+                <label class="checkbox-label">
+                  <input type="checkbox" v-model="config.kgEnabled" />
+                  启用知识图谱增强检索
+                </label>
+                <p class="form-hint">开启后，智能问答会同时查询 Neo4j 知识图谱，为招股书相关问题提供结构化数据补充。关闭后仅使用向量检索。</p>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -132,6 +143,7 @@
 
 <script>
 import AppLayout from './AppLayout.vue'
+import { authFetch } from '@/utils/auth'
 
 export default {
   name: 'SystemManagement',
@@ -162,9 +174,10 @@ export default {
         enable2FA: true,
         enableSessionTimeout: true,
         sessionTimeout: 30,
+        kgEnabled: false,
       },
       systemInfo: [
-        { label: '版本', value: 'v2.1.4' },
+        { label: '版本', value: 'v2.4.2' },
         { label: '运行时间', value: '15天 6小时' },
         { label: '操作系统', value: 'Ubuntu 20.04' },
         { label: '内存使用', value: '4.2 GB / 8 GB' },
@@ -179,9 +192,36 @@ export default {
       ],
     }
   },
+  async mounted() {
+    await this.loadSettings()
+  },
   methods: {
-    saveConfiguration() {
-      alert('配置已保存成功！')
+    async loadSettings() {
+      try {
+        const result = await authFetch('/api/settings/settings')
+        if (result && result.success) {
+          this.config.kgEnabled = result.data.kg_enabled
+        }
+      } catch (error) {
+        console.error('加载系统设置失败:', error)
+      }
+    },
+    async saveConfiguration() {
+      try {
+        const result = await authFetch('/api/settings/settings', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ kg_enabled: this.config.kgEnabled })
+        })
+        if (result && result.success) {
+          alert('配置已保存成功！')
+        } else {
+          alert('保存失败: ' + (result.message || '未知错误'))
+        }
+      } catch (error) {
+        console.error('保存系统设置失败:', error)
+        alert('保存失败，请检查网络连接')
+      }
     }
   }
 }
@@ -303,6 +343,13 @@ export default {
   color: var(--text-primary);
 }
 .checkbox-label input[type="checkbox"] { accent-color: var(--accent-primary); }
+
+.form-hint {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  margin: var(--space-xs) 0 0 0;
+  line-height: 1.5;
+}
 
 .range-input {
   width: 100%;

@@ -167,3 +167,58 @@ class Retriever:
         documents = [doc.page_content for doc in results] if results else []
         logger.debug(f"带元数据过滤的检索完成，返回 {len(documents)} 个结果")
         return documents
+    
+    def _extract_doc_metadata(self, doc, score: float = 0.0) -> Dict[str, Any]:
+        """
+        从 Document 对象提取结构化元数据
+        
+        Args:
+            doc: LangChain Document 对象
+            score: 相关性分数（可选）
+            
+        Returns:
+            结构化元数据字典
+        """
+        meta = doc.metadata if hasattr(doc, 'metadata') else {}
+        return {
+            "content_preview": (doc.page_content[:200] + "...") if hasattr(doc, 'page_content') and len(doc.page_content) > 200 else (doc.page_content if hasattr(doc, 'page_content') else ""),
+            "score": round(score, 2) if score else round(getattr(doc, 'score', 0.0), 2),
+            "source": meta.get("source", ""),
+            "file_name": meta.get("file_name", meta.get("source", "").split("/")[-1] if meta.get("source") else ""),
+            "file_type": meta.get("file_type", ""),
+            "company_name": meta.get("company_name", ""),
+            "chapter": meta.get("chapter", meta.get("chapter_path", "")),
+            "business_type": meta.get("business_type", ""),
+            "total_pages": meta.get("total_pages", 0),
+            "chunk_id": meta.get("id", str(meta.get("chunk_index", ""))),
+            "title": meta.get("title", ""),
+        }
+    
+    def search_raw(self, query: str, k: int = 10, filter: Optional[Dict[str, Any]] = None,
+                   search_type: Literal['basic', 'hybrid', 'adaptive'] = 'basic') -> List[Any]:
+        """
+        搜索并返回原始 Document 对象列表（保留完整 metadata）
+        
+        Args:
+            query: 查询字符串
+            k: 返回结果数量
+            filter: 元数据过滤条件（可选）
+            search_type: 检索策略类型
+            
+        Returns:
+            Document 对象列表
+        """
+        logger.info(f"执行原始文档检索，查询: {query[:100]}...")
+        
+        if search_type == 'hybrid':
+            results = self.vector_store.hybrid_search(query, k=k, filter=filter)
+        elif search_type == 'adaptive':
+            results = self.vector_store.adaptive_search(query, k=k, filter=filter)
+        else:
+            if filter:
+                results = self.vector_store.similarity_search_with_metadata_filter(query, filter=filter, k=k)
+            else:
+                results = self.vector_store.similarity_search(query, k=k)
+        
+        logger.debug(f"原始检索完成，返回 {len(results) if results else 0} 个 Document 对象")
+        return results if results else []

@@ -78,8 +78,9 @@ class Neo4jService:
     def search_companies(self, keyword: Optional[str] = None, limit: int = 50, offset: int = 0) -> dict:
         """搜索/列出公司"""
         if keyword:
-            entities = self.client.search_entities(keyword, limit=limit)
-            companies = [e for e in entities if "CompanyName" in e.get("labels", [])]
+            # 专用 CompanyName 搜索，避免其他实体类型挤掉公司名
+            names = self.client.search_companies(keyword, limit=limit)
+            companies = [{"name": n, "labels": ["CompanyName"]} for n in names]
         else:
             names = self.client.list_companies(limit=limit, offset=offset)
             companies = [{"name": n, "labels": ["CompanyName"]} for n in names]

@@ -4,7 +4,7 @@ import sqlite3
 import time
 import json
 import os
-from typing import Dict, List, Any
+from typing import Dict, List, Any, Optional
 from app.graph_rag.state import GraphState
 from app.rag.retriever import Retriever
 from app.agent.finance_tool import FinanceDatabaseTool
@@ -61,6 +61,12 @@ class GraphRAGNodes:
             "研发投入", "研发费用", "技术人员", "研发团队",
             "产品质量", "质量控制", "服务体系", "服务网络",
             "人力资源", "员工", "薪酬", "激励", "培训", "人才",
+            # v2.4：与 Neo4j 知识图谱实体类型对齐
+            "保荐机构", "保荐人", "主承销商", "承销商",
+            "律师事务所", "法律顾问", "律师",
+            "会计师事务所", "审计机构", "审计师",
+            "实际控制人", "前身", "历史名称",
+            "竞争对手", "产品", "主营业务", "业务构成",
             "社会责任", "环保", "公益", "捐赠", "可持续发展",
             "合规", "法律", "诉讼", "仲裁", "监管", "处罚",
             # 特别添加与业务结构和毛利相关的关键字
@@ -85,7 +91,7 @@ class GraphRAGNodes:
             # 如果文件不存在，使用默认模式
             if not os.path.exists(patterns_file):
                 logger.warning(f"意图模式文件不存在: {patterns_file}")
-                self._load_default_patterns()
+                self._load_default_patterns_v2()
                 return
             
             with open(patterns_file, 'r', encoding='utf-8') as f:
@@ -105,9 +111,9 @@ class GraphRAGNodes:
             # 使用默认模式作为后备
             self._load_default_patterns()
     
-    def _load_default_patterns(self):
+    def _load_default_patterns_v2(self):
         """
-        当JSON文件加载失败时使用的默认模式
+        当JSON文件加载失败时使用的默认模式（v2.4：含 KG 关键词）
         """
         logger.debug("使用默认意图模式")
         
@@ -170,6 +176,12 @@ class GraphRAGNodes:
             "人力资源", "员工", "薪酬", "激励", "培训", "人才",
             "社会责任", "环保", "公益", "捐赠", "可持续发展",
             "合规", "法律", "诉讼", "仲裁", "监管", "处罚",
+            # v2.4：与 Neo4j 知识图谱实体类型对齐
+            "保荐机构", "保荐人", "主承销商", "承销商",
+            "律师事务所", "法律顾问", "律师",
+            "会计师事务所", "审计机构", "审计师",
+            "实际控制人", "前身", "历史名称",
+            "竞争对手", "产品", "主营业务", "业务构成",
             # 特别添加与业务结构和毛利相关的关键字
             "业务构成", "收入构成", "利润构成", "毛利构成", 
             "主营业务构成", "营业收入构成", "营业利润构成",
@@ -892,7 +904,7 @@ class GraphRAGNodes:
         """
         messages = state.get("messages", [])
         if not messages:
-            return {"context": ""}
+            return {"context": "", "retrieved_docs": [], "retrieval_strategy": "", "retrieval_count": 0}
         
         # 获取最新的用户消息
         user_message = messages[-1].content if hasattr(messages[-1], 'content') else str(messages[-1])
@@ -1248,12 +1260,33 @@ class GraphRAGNodes:
                         context = "\n\n".join(context_parts)
                         logger.info(f"公司特定检索完成，找到 {len(docs)} 个结果，总长度: {len(context)} 字符")
                         
+                        # 构建检索元数据供前端展示
+                        retrieved_docs = []
+                        for doc, score in prioritized_docs[:10]:
+                            meta = doc.metadata if hasattr(doc, 'metadata') else {}
+                            retrieved_docs.append({
+                                "content_preview": (doc.page_content[:200] + "...") if hasattr(doc, 'page_content') and len(doc.page_content) > 200 else (doc.page_content if hasattr(doc, 'page_content') else ""),
+                                "score": round(score, 2),
+                                "source": meta.get("source", ""),
+                                "file_name": meta.get("file_name", meta.get("source", "").split("/")[-1] if meta.get("source") else ""),
+                                "file_type": meta.get("file_type", ""),
+                                "company_name": meta.get("company_name", ""),
+                                "chapter": meta.get("chapter", meta.get("chapter_path", "")),
+                                "business_type": meta.get("business_type", ""),
+                                "title": meta.get("title", ""),
+                            })
+                        
                         # 记录检索到的文档标题或摘要，便于调试
                         for i, doc in enumerate(docs):
                             if hasattr(doc, 'metadata'):
                                 logger.debug(f"检索到的文档 {i+1}: {doc.metadata.get('source', '未知来源')}")
                         
-                        return {"context": context}
+                        return {
+                            "context": context,
+                            "retrieved_docs": retrieved_docs,
+                            "retrieval_strategy": "company_specific",
+                            "retrieval_count": len(retrieved_docs),
+                        }
                     except Exception as vec_err:
                         logger.error(f"公司特定检索出错: {vec_err}，将回退到常规检索")
                         logger.exception(vec_err)  # 记录完整的异常堆栈
@@ -1262,37 +1295,31 @@ class GraphRAGNodes:
             else:
                 logger.info("非招股书RAG查询，将执行常规检索")
             
-            # 执行常规检索，尝试使用HyDE增强
-            logger.info("执行常规检索，尝试使用HyDE增强")
+            # 执行常规检索，优先使用混合检索（向量+关键词）
+            logger.info("执行常规检索，使用混合检索策略")
+            retrieval_strategy = "hybrid"
+            hyde_docs_for_metadata = None  # 保存 HyDE 原始文档对象
+
             try:
-                # 尝试创建HyDE增强器
-                from app.rag.hyde_module import create_hyde_enhancer
-                hyde_enhancer = create_hyde_enhancer()
-                
                 # 导入向量存储相关模块
                 from app.rag.embedding.factory import create_embedding_provider
                 from app.rag.vector_store import VectorStore
-                
+
                 embedding_provider = create_embedding_provider()
                 vector_store = VectorStore(embedding_provider=embedding_provider)
-                
-                # 尝试使用HyDE增强检索
-                if hyde_enhancer:
-                    logger.info("使用HyDE增强常规检索功能")
-                    enhanced_docs = hyde_enhancer.enhance_query(user_message, vector_store, k=4)
-                    # 将文档对象转换为字符串列表格式
-                    if enhanced_docs:
-                        results = [doc.page_content for doc in enhanced_docs] if hasattr(enhanced_docs[0], 'page_content') else enhanced_docs
-                    else:
-                        # 如果HyDE检索失败，回退到常规检索
-                        logger.warning("HyDE增强检索未返回结果，回退到常规检索")
-                        results = self.retriever.search(user_message, k=4)
+
+                # 优先使用混合检索（向量+关键词），提高精确匹配能力
+                logger.info("使用混合检索（向量+关键词）")
+                hybrid_results = vector_store.hybrid_search(user_message, k=6)
+                if hybrid_results:
+                    hyde_docs_for_metadata = hybrid_results
+                    results = [doc.page_content for doc in hybrid_results] if hasattr(hybrid_results[0], 'page_content') else hybrid_results
+                    logger.info(f"混合检索返回 {len(results)} 个结果")
                 else:
-                    # 如果HyDE创建失败，回退到常规检索
-                    logger.warning("HyDE增强器创建失败，回退到常规检索")
+                    logger.warning("混合检索未返回结果，回退到常规检索")
                     results = self.retriever.search(user_message, k=4)
-            except Exception as hyde_err:
-                logger.error(f"HyDE增强检索出错: {hyde_err}")
+            except Exception as hybrid_err:
+                logger.error(f"混合检索出错: {hybrid_err}")
                 # 出错时回退到常规检索
                 results = self.retriever.search(user_message, k=4)
             
@@ -1432,12 +1459,233 @@ class GraphRAGNodes:
                     if hasattr(doc, 'metadata'):
                         logger.debug(f"检索到的文档 {i+1}: {doc.metadata.get('source', '未知来源')}")
             
-            return {"context": context}
+            # 构建检索元数据供前端展示
+            retrieved_docs = []
+            meta_source = hyde_docs_for_metadata if hyde_docs_for_metadata else results
+            
+            if meta_source and not (isinstance(meta_source[0], str) if meta_source else True):
+                # 有 Document 对象，提取完整元数据
+                for i, doc in enumerate(meta_source[:10]):
+                    meta = doc.metadata if hasattr(doc, 'metadata') else {}
+                    retrieved_docs.append({
+                        "content_preview": (doc.page_content[:200] + "...") if hasattr(doc, 'page_content') and len(doc.page_content) > 200 else (doc.page_content if hasattr(doc, 'page_content') else ""),
+                        "score": round(getattr(doc, 'score', 0.0), 2) if hasattr(doc, 'score') else 0.0,
+                        "source": meta.get("source", ""),
+                        "file_name": meta.get("file_name", meta.get("source", "").split("/")[-1] if meta.get("source") else ""),
+                        "file_type": meta.get("file_type", ""),
+                        "company_name": meta.get("company_name", ""),
+                        "chapter": meta.get("chapter", meta.get("chapter_path", "")),
+                        "business_type": meta.get("business_type", ""),
+                        "title": meta.get("title", ""),
+                    })
+            elif results:
+                # 字符串结果，构建最小元数据
+                for i in range(min(len(results), 10)):
+                    retrieved_docs.append({
+                        "content_preview": results[i][:200],
+                        "score": 0.0,
+                        "source": f"检索结果 #{i+1}",
+                        "file_name": "",
+                        "file_type": "",
+                        "company_name": "",
+                        "chapter": "",
+                        "business_type": "",
+                        "title": "",
+                    })
+            
+            # 记录检索结果摘要
+            logger.info(f"=" * 60)
+            logger.info(f"【RAG 检索结果摘要】")
+            logger.info(f"用户查询: {user_message}")
+            logger.info(f"检索策略: {retrieval_strategy}")
+            logger.info(f"检索到文档数: {len(retrieved_docs)}")
+            logger.info(f"Context 总长度: {len(context)} 字符")
+            if context:
+                logger.info(f"Context 前500字符:\n{context[:500]}")
+            else:
+                logger.warning(f"Context 为空！")
+            logger.info(f"=" * 60)
+
+            return {
+                "context": context,
+                "retrieved_docs": retrieved_docs,
+                "retrieval_strategy": retrieval_strategy,
+                "retrieval_count": len(retrieved_docs),
+            }
         except Exception as e:
             logger.error(f"检索文档时出错: {e}")
             logger.exception(e)  # 记录完整的异常堆栈
-            return {"context": ""}
+            return {"context": "", "retrieved_docs": [], "retrieval_strategy": "", "retrieval_count": 0}
     
+    def retrieve_from_kg(self, state: GraphState) -> Dict[str, Any]:
+        """
+        从 Neo4j 知识图谱检索结构化信息，补充到检索上下文（v2.4 新增）
+
+        执行步骤：
+            1. 检查 KG_ENABLED 开关
+            2. 从用户 query 中匹配公司名称
+            3. 查 Neo4j 子图
+            4. 序列化为结构化文本
+            5. 写入 state.kg_context
+
+        Returns:
+            {"kg_context": str, "kg_company_name": str|None}
+        """
+        from app.services.neo4j_service import get_neo4j_service
+        from app.core.config import settings
+
+        # 0. 检查知识图谱开关
+        if not settings.KG_ENABLED:
+            logger.info("KG 检索：知识图谱功能已关闭，跳过")
+            return {"kg_context": "", "kg_company_name": None}
+
+        # 1. 获取用户 query
+        messages = state.get("messages", [])
+        if not messages:
+            logger.info("KG 检索：无用户消息，跳过")
+            return {"kg_context": "", "kg_company_name": None}
+
+        user_message = messages[-1].content if hasattr(messages[-1], 'content') else str(messages[-1])
+
+        # 2. 匹配公司名称
+        neo4j_svc = get_neo4j_service()
+        company_name = self._extract_company_for_kg(user_message, neo4j_svc)
+
+        if not company_name:
+            logger.info("KG 检索：未匹配到公司名称，跳过")
+            return {"kg_context": "", "kg_company_name": None}
+
+        # 3. 获取子图详情
+        try:
+            detail = neo4j_svc.get_company_detail(company_name)
+            relations = detail.get("relations", {})
+
+            if not relations:
+                logger.info(f"KG 检索：{company_name} 无关系数据")
+                return {"kg_context": "", "kg_company_name": company_name}
+
+            # 相关性检查：用户问题是否与 KG 实体类型有关联
+            kg_query_keywords = [
+                "法定代表人", "法人", "注册资本", "股东", "持股", "高管", "董事长", "总经理",
+                "保荐", "承销", "法律顾问", "律所", "审计", "会计", "产品", "业务",
+                "信用代码", "前身", "曾用名", "历史", "控股", "子公司", "客户", "供应商",
+                "竞争对手", "实际控制人", "实控人",
+            ]
+            is_relevant = any(kw in user_message for kw in kg_query_keywords)
+            if not is_relevant:
+                logger.info(f"KG 检索：用户问题与图谱实体类型无关联，跳过注入")
+                return {"kg_context": "", "kg_company_name": company_name}
+
+            # 4. 序列化为结构化文本
+            kg_text = self._serialize_kg_to_text(company_name, relations)
+
+            logger.info(
+                f"KG 检索成功：{company_name}，"
+                f"{detail.get('total_nodes', 0)} 节点/"
+                f"{detail.get('total_relations', 0)} 关系"
+            )
+            return {
+                "kg_context": kg_text,
+                "kg_company_name": company_name,
+            }
+
+        except Exception as e:
+            logger.error(f"KG 检索失败 ({company_name}): {e}")
+            return {"kg_context": "", "kg_company_name": None}
+
+    def _extract_company_for_kg(self, query: str, neo4j_svc) -> Optional[str]:
+        """
+        从用户 query 中匹配 Neo4j 中已有的公司名称
+
+        策略：遍历所有公司名，在 query 中做子串匹配（O(n) 但 n<100，可接受）
+        """
+        try:
+            all_companies = neo4j_svc.client.list_companies(limit=200)
+        except Exception as e:
+            logger.warning(f"获取公司列表失败: {e}")
+            return None
+
+        for company in all_companies:
+            if company and company in query:
+                logger.info(f"KG 公司匹配成功（子串）: {company}")
+                return company
+
+        # 尝试较短公司名匹配（如"北京银行"匹配"北京银行股份有限公司"）
+        for company in all_companies:
+            if not company:
+                continue
+            short_name = company.rstrip("股份有限公司").rstrip("有限公司").rstrip("（筹）")
+            if len(short_name) >= 4 and short_name in query:
+                logger.info(f"KG 公司匹配成功（短名）: {short_name} → {company}")
+                return company
+
+        logger.debug(f"KG 公司未匹配，query 前50字: {query[:50]}...")
+        return None
+
+    def _serialize_kg_to_text(self, company_name: str, relations: dict) -> str:
+        """
+        将 Neo4j 关系数据序列化为自然语言，融入检索上下文中（v2.4.1 修复）
+
+        注意：刻意使用自然语言而非结构化列表，避免 LLM 将其视为
+        唯一权威数据源而忽略向量检索结果。
+
+        参数:
+            company_name: 公司名称
+            relations: {"法定代表人": [{"target_name": "余春明"}], "股东为": [...], ...}
+
+        返回:
+            自然语言文本，可直接拼接进检索上下文中
+        """
+        # 关系类型 → 自然语言描述映射
+        type_desc = {
+            "法定代表人": "法定代表人为",
+            "实际控制人为": "实际控制人为",
+            "注册资本为": "注册资本为",
+            "股东为": "股东包括",
+            "高管为": "高管包括",
+            "保荐机构为": "保荐机构（主承销商）为",
+            "法律顾问为": "法律顾问为",
+            "审计机构为": "审计机构为",
+            "生产": "主要产品/服务包括",
+            "社会信用代码": "统一社会信用代码为",
+            "前身": "曾用名/前身为",
+            "控股": "控股/投资了",
+            "供应给": "为主要客户包括",
+            "采购自": "主要供应商包括",
+            "竞争对手为": "主要竞争对手包括",
+        }
+
+        # 按重要性排序保证输出一致性
+        priority_order = [
+            "法定代表人", "实际控制人为", "注册资本为",
+            "股东为", "高管为",
+            "保荐机构为", "法律顾问为", "审计机构为",
+            "生产", "社会信用代码",
+            "前身", "控股", "供应给", "采购自", "竞争对手为",
+        ]
+
+        statements = []
+        for rtype in priority_order:
+            targets = relations.get(rtype, [])
+            if targets:
+                names = [t["target_name"] for t in targets]
+                desc = type_desc.get(rtype, rtype)
+                statements.append(f"{desc}{'、'.join(names)}")
+
+        # 补充未在优先级列表中的其他关系
+        for rtype, targets in relations.items():
+            if rtype not in priority_order and targets:
+                names = [t["target_name"] for t in targets]
+                desc = type_desc.get(rtype, rtype)
+                statements.append(f"{desc}{'、'.join(names)}")
+
+        if not statements:
+            return ""
+
+        # 组装成自然语言（强调非完整信息，避免 LLM 误认为是全部背景）
+        kg_text = f"以下为知识图谱中已抽取的{company_name}部分实体关系（非完整背景）：{'；'.join(statements)}。"
+        return kg_text
+
     def query_finance_database(self, state: GraphState) -> Dict[str, Any]:
         """
         查询金融数据库节点
@@ -1677,6 +1925,28 @@ class GraphRAGNodes:
         context = state.get("context", "")
         query_result = state.get("query_result", "")
         intent_data = state.get("intent_data", {})
+
+        # v2.4.2：KG 上下文放在末尾，作为补充参考
+        # 向量检索结果（招股书原文）是主要数据源，KG 结构化信息是补充
+        kg_context = state.get("kg_context", "")
+
+        # 记录 generate_response 输入日志
+        logger.info(f"=" * 60)
+        logger.info(f"【generate_response 输入】")
+        logger.info(f"处理类型: {processing_type}")
+        logger.info(f"用户查询: {messages[-1].content if messages else 'N/A'}")
+        logger.info(f"向量检索 Context 长度: {len(context)} 字符")
+        logger.info(f"KG Context 长度: {len(kg_context)} 字符")
+        if context:
+            logger.info(f"向量检索 Context 前300字符:\n{context[:300]}")
+        else:
+            logger.warning(f"向量检索 Context 为空！")
+
+        if kg_context:
+            context = context + "\n\n【补充参考】" + kg_context if context else kg_context
+
+        logger.info(f"合并后 Context 总长度: {len(context)} 字符")
+        logger.info(f"=" * 60)
         
         # 检查是否是回退情况（query_result为空但处理类型是complex_finance_query且意图是company_background）
         if (not query_result and 
@@ -2007,7 +2277,11 @@ class GraphRAGNodes:
         else:
             response = "抱歉，无法处理您的查询。"
         
-        logger.info(f"生成的最终响应: {response}")
+        logger.info(f"=" * 60)
+        logger.info(f"【generate_response 输出】")
+        logger.info(f"生成的响应长度: {len(response) if response else 0} 字符")
+        logger.info(f"生成的响应内容:\n{response[:500] if response else 'None'}")
+        logger.info(f"=" * 60)
         
         # 确保response不为None
         if response is None:

@@ -1,98 +1,112 @@
 # RAGent-Platform
 
 ## 介绍
-一个基于RAG (Retrieval-Augmented Generation) + Agent 技术构建的智能对话平台，支持知识库管理、智能问答、对话历史管理等功能。该平台整合了先进的大语言模型和向量检索技术，能够基于用户提供的知识库进行智能问答，适用于企业知识管理、智能客服等场景。
 
-## 软件架构
+一个基于 RAG (Retrieval-Augmented Generation) + GraphRAG + Agent 技术构建的**中文金融招股书智能问答平台**。平台整合了先进的大语言模型、向量检索和知识图谱技术，能够基于用户提供的知识库进行智能问答，适用于企业知识管理、智能客服等场景。
+
+> 详细设计文档见 [`docs/详细设计/`](docs/详细设计/)；AI 协同开发指南见 [`CLAUDE.md`](CLAUDE.md) 和 [`CODEBUDDY.md`](CODEBUDDY.md)。
+
 ## 主要功能
 
-- **知识库管理**：支持多种文档格式上传（txt、pdf、docx等），自动进行文本解析和向量化处理
+- **知识库管理**：支持多种文档格式上传（txt、pdf、docx、pptx 等），自动进行文本解析和向量化处理
+- **MinerU PDF 智能解析**：双引擎 PDF 解析（MinerU OCR / PyMuPDF），保留表格、公式和章节结构，注入段落标记（`<!-- ¶N -->`）实现溯源
 - **层级感知切分**：针对招股说明书等结构化文档，按「章→节→款→条」标题层级智能拆分，避免暴力字符切分破坏语义完整性
 - **章节元数据过滤检索**：自动从用户查询中提取章节关键词（如"风险因素""业务和技术"），优先在对应章节中检索，显著提升检索精度
-- **智能问答**：基于 RAG 技术，结合大语言模型和向量检索，提供精准的知识问答
+- **混合检索**：支持向量相似度 + BM25 关键词混合检索，以及自适应检索策略
+- **GraphRAG 增强**：集成 LangGraph 图状态机，支持多跳推理、金融数据库查询和知识图谱遍历
+- **Neo4j 知识图谱**：实体抽取、关系构建、子图查询，可视化展示知识关联
+- **智能问答**：基于 RAG 技术，结合大语言模型和向量检索，提供精准的知识问答，支持 SSE 流式输出
 - **Agent 增强**：通过 Agent 技术实现多轮对话和复杂任务处理
 - **对话历史管理**：记录和管理用户对话历史，支持搜索和回顾
 - **多用户系统**：支持用户注册、登录和权限管理
-- **多模型支持**：可对接多种大语言模型（如 Ollama、DeepSeek、Qwen、Kimi、GLM-4.5 等）
-- **多向量数据库**：支持 Chroma 和 Milvus 等向量数据库
+- **多模型支持**：可对接多种大语言模型（DeepSeek、Ollama、Qwen、Kimi、GLM 等）
+- **多向量数据库**：支持 Chroma 和 Milvus 向量数据库，一键切换
+- **Langfuse 追踪**：集成 LLM 可观测性平台，追踪调用链路与性能指标
 
 ## 技术栈
 
-- **后端**：Python, FastAPI, SQLite, ChromaDB/Milvus
-- **前端**：Vue3, Vite, JavaScript
+- **后端**：Python, FastAPI, MySQL (asyncmy), ChromaDB / Milvus, Neo4j
+- **前端**：Vue 3, Vite, pnpm, JavaScript
 - **容器化**：Docker, Docker Compose
-- **AI 技术**：RAG, LLM, Vector Embedding
+- **AI 技术**：RAG, GraphRAG (LangGraph), Agent, LLM, Vector Embedding
+- **可观测性**：Langfuse（LLM 调用追踪）
 
 ## 项目结构
 
 ```
 RAGent-Platform/
 │
-├── docker/                   # Docker 相关配置
-│   ├── chromadb/             # Chroma 向量数据库 Docker 配置
-│   │   ├── ENCODING_FIX.md
-│   │   ├── README.md
-│   │   ├── docker-compose.yml
-│   │   └── fix_encoding_issue.py
-│   └── milvus/               # Milvus 向量数据库 Docker 配置
-│       ├── README.md
-│       └── docker-compose.yml
-│
-├── llm_backend/              # Python 后端核心
+├── llm_backend/              # Python FastAPI 后端（端口 8060）
 │   ├── app/                  # 应用核心代码
 │   │   ├── agent/            # Agent 模块
-│   │   ├── api/              # API 接口定义
-│   │   ├── core/             # 核心配置和功能
-│   │   ├── graph_rag/        # 图结构 RAG 实现
-│   │   ├── models/           # 数据模型
-│   │   ├── rag/              # RAG 核心功能（层级感知切分、章节元数据过滤、混合检索）
-│   │   ├── schemas/          # 请求响应模型
-│   │   └── services/         # 服务层
-│   ├── scripts/              # 启动和辅助脚本
+│   │   ├── api/              # API 接口定义（chat, auth, knowledge, graph 等）
+│   │   ├── core/             # 核心配置、数据库、安全、SSE
+│   │   ├── graph_rag/        # GraphRAG 图状态机（LangGraph nodes + builder）
+│   │   ├── models/           # SQLAlchemy ORM 数据模型
+│   │   ├── rag/              # RAG 核心（层级切分、混合检索、HyDE、Neo4j 客户端、MinerU 解析）
+│   │   ├── schemas/          # Pydantic 请求/响应模型
+│   │   └── services/         # 业务服务层（chat, indexing, llm_factory, neo4j 等）
+│   ├── scripts/              # 辅助脚本
 │   ├── utils/                # 工具函数
-│   ├── main.py               # FastAPI 主入口
-│   ├── run.py                # 应用启动脚本
-│   ├── init_db.py            # 数据库初始化
-│   └── requirements.txt      # 后端依赖
+│   ├── main.py               # FastAPI 应用入口
+│   ├── run.py                # 开发服务器启动（uvicorn，端口 8060）
+│   ├── init_db.py            # MySQL 数据库表初始化
+│   ├── .env.example          # 环境变量模板
+│   ├── requirements.txt      # Python 依赖
+│   └── CLAUDE.md             # AI 协同开发指南（后端）
 │
-├── llm_frontend/             # Vue3 前端项目
-│   ├── src/                  # 前端源代码
-│   │   ├── components/       # Vue 组件
-│   │   ├── router/           # 路由配置
-│   │   └── assets/           # 静态资源
+├── llm_frontend/             # Vue 3 + Vite 前端（端口 5173）
+│   ├── src/
+│   │   ├── api/              # API 封装（graph.js, knowledge.js 等）
+│   │   ├── assets/           # 静态资源
+│   │   ├── components/       # Vue 组件（页面组件 + partials/ 子组件）
+│   │   ├── composables/      # 组合式函数（useTheme, useToast）
+│   │   ├── router/           # Vue Router 路由配置
+│   │   └── utils/            # 工具函数（sse.js, auth.js）
 │   ├── index.html
-│   ├── package.json          # 前端依赖配置
-│   └── vite.config.js        # Vite 构建配置
+│   ├── package.json          # 前端依赖（pnpm 管理）
+│   ├── vite.config.js        # Vite 构建配置（代理 /api → localhost:8060）
+│   └── CLAUDE.md             # AI 协同开发指南（前端）
 │
-├── .gitignore
-├── LICENSE
+├── docker/                   # Docker Compose 配置
+│   ├── chromadb/             # ChromaDB（端口 8002）
+│   └── milvus/               # Milvus（端口 19530）
+├── dataset/                  # 数据集（PDF 原文 + Markdown 解析结果）
+├── docs/                     # 项目文档
+│   └── 详细设计/             # 前后端详细设计文档
+├── test/                     # 测试脚本
+├── CLAUDE.md                 # AI 协同开发指南（项目总览）
+├── CODEBUDDY.md              # CodeBuddy 项目指南
+├── pdf_to_md.py              # PDF 批量转 Markdown 工具
 ├── README.md                 # 中文说明文档
 └── README.en.md              # 英文说明文档
 ```
 
-后端采用 Python + FastAPI 构建，使用 SQLite 作为数据库，集成 Chroma 或 Milvus 向量数据库用于知识存储和检索。前端使用 Vue3 + Vite 构建现代化用户界面。整体采用 RAG 架构，支持文档上传、知识库构建、层级感知切分、章节元数据过滤检索和智能问答。
+后端采用 Python + FastAPI 构建，使用 MySQL (asyncmy 异步驱动) 作为数据库，集成 Chroma 或 Milvus 向量数据库用于知识存储和检索，可选用 Neo4j 构建知识图谱。前端使用 Vue 3 + Vite 构建现代化用户界面。整体采用 RAG + GraphRAG + Agent 架构，支持文档上传、MinerU PDF 解析、层级感知切分、章节元数据过滤检索和流式智能问答。
 
 ## 系统要求
 
 - **Python**: 3.8 或更高版本
-- **Node.js**: 16.0 或更高版本
-- **Docker**: 20.10 或更高版本
+- **Node.js**: 18.0 或更高版本
+- **pnpm**: 8.0 或更高版本（前端包管理器）
+- **Docker**: 20.10 或更高版本（向量数据库必需）
 - **Docker Compose**: 2.0 或更高版本
-- **内存**: 至少 4GB 可用内存（建议 8GB+）
-- **磁盘空间**: 至少 10GB 可用空间
+- **MySQL**: 5.7 或更高版本（后端数据库）
+- **内存**: 至少 8GB 可用内存
+- **磁盘空间**: 至少 20GB 可用空间
 
 #### 安装教程
 
 1.  克隆项目代码：
     ```bash
     git clone <repository-url>
-    cd ragent-platform-gitee
+    cd RAGent-Platform
     ```
 
 2.  配置环境变量：
     ```bash
-    cd llm_backend
-    cp .env.example .env
+    cp llm_backend/.env.example llm_backend/.env
+    # 编辑 llm_backend/.env 配置数据库、LLM 服务等参数
     ```
 
     **重要配置项说明：**
@@ -114,6 +128,15 @@ RAGent-Platform/
       MILVUS_HOST=localhost
       MILVUS_PORT=19530
       MILVUS_COLLECTION_NAME=your_collection_name
+      ```
+
+    - **配置 MySQL 数据库**（必须配置）：
+      ```bash
+      DB_HOST=localhost
+      DB_PORT=3306
+      DB_USER=root
+      DB_PASSWORD=your_password
+      DB_NAME=ragent_platform
       ```
 
     - **选择 LLM 模型服务**（必须配置）：
@@ -150,17 +173,26 @@ RAGent-Platform/
 
     > 完整配置说明请参考 `llm_backend/.env.example` 文件
 
-3.  安装后端依赖：
+3.  创建 Python 虚拟环境并安装后端依赖：
     ```bash
-    pip install -r requirements.txt
+    # Windows
+    python -m venv llm_backend\venv
+    .\llm_backend\venv\Scripts\activate
+
+    # Linux/Mac
+    python -m venv llm_backend/venv
+    source llm_backend/venv/bin/activate
+
+    # 安装依赖
+    pip install -r llm_backend/requirements.txt
     ```
 
 4.  初始化数据库：
     ```bash
-    python init_db.py
+    python llm_backend/init_db.py
     ```
 
-5.  启动向量数据库（可选，使用Docker）：
+5.  启动向量数据库（可选，使用 Docker）：
 
     **选择 Chroma 向量数据库：**
     ```bash
@@ -178,33 +210,35 @@ RAGent-Platform/
 
     > 注意：只需选择一种向量数据库，不需要同时启动两个。Milvus 适合大规模数据场景，Chroma 更轻量级。
 
-6.  启动后端服务：
+6.  启动后端服务（在项目根目录下执行）：
     ```bash
-    cd llm_backend
-    python run.py
-    # 或者使用脚本启动
-    # Windows: scripts\start_api.bat
-    # Linux/Mac: scripts/start_api.sh
+    # 先激活虚拟环境（如果尚未激活）
+    # Windows:
+    .\llm_backend\venv\Scripts\activate
+    # Linux/Mac:
+    source llm_backend/venv/bin/activate
+
+    python llm_backend/run.py
     ```
 
 7.  安装前端依赖：
     ```bash
     cd llm_frontend
-    npm install
+    pnpm install
     ```
 
 8.  启动前端服务：
-```bash
-npm run dev
-```
+    ```bash
+    pnpm dev
+    ```
 
 ## 访问服务
 
 启动成功后，可以通过以下地址访问各服务：
 
 - **前端界面**: http://localhost:5173
-- **后端 API**: http://localhost:8000
-- **API 文档**: http://localhost:8000/docs
+- **后端 API**: http://localhost:8060
+- **API 文档**: http://localhost:8060/docs
 - **ChromaDB**: http://localhost:8002（如果使用 Chroma）
 - **Milvus**: http://localhost:19530（如果使用 Milvus）
 
@@ -283,9 +317,9 @@ rm -rf ./volumes
 **4. 前端无法访问后端**
 
 - 检查后端服务是否正常运行
-- 确认端口 8000 未被占用
+- 确认端口 8060 未被占用
 - 检查浏览器控制台是否有跨域错误
-- 查看后端日志：`docker-compose logs -f`（如果是 Docker 部署）
+- 确认 Vite 代理配置正确（`vite.config.js` 中 `/api` → `http://localhost:8060`）
 
 **5. Docker 容器启动失败**
 
@@ -293,7 +327,14 @@ rm -rf ./volumes
 - 查看容器日志：`docker-compose logs -f`
 - 尝试重新构建镜像：`docker-compose build --no-cache`
 
-**6. 使用 Ollama 时提示模型不存在**
+**6. MySQL 数据库连接失败**
+
+- 确认 MySQL 服务已启动
+- 检查 `.env` 中的 `DB_HOST`、`DB_PORT`、`DB_USER`、`DB_PASSWORD`、`DB_NAME` 配置
+- 确认数据库已创建：`CREATE DATABASE IF NOT EXISTS ragent_platform`
+- 运行 `python llm_backend/init_db.py` 初始化数据表
+
+**7. 使用 Ollama 时提示模型不存在**
 
 - 首先安装 Ollama：访问 https://ollama.com/download
 - 下载并安装适合您操作系统的版本
@@ -315,12 +356,23 @@ rm -rf ./volumes
 
 ## 特性
 
-1.  基于 RAG + Agent 技术，提供更准确的问答能力
-2.  支持多种文档格式上传和处理（txt、pdf、docx等）
-3.  **层级感知切分**：招股说明书等结构化文档按标题层级智能拆分，chunk 携带章节元数据，检索精度更高
-4.  **章节元数据过滤**：自动识别查询中的章节关键词，优先在相关章节检索，先过滤后补充
-5.  提供直观易用的 Web 管理界面
-6.  支持多用户系统和权限管理
-7.  模块化设计，易于扩展和定制
-8.  支持对接多种大语言模型（DeepSeek、Ollama、Qwen、Kimi、GLM-4.5等）
-9.  提供详细的日志记录和监控功能
+1.  基于 RAG + GraphRAG + Agent 技术，提供更准确的问答能力
+2.  支持多种文档格式上传和处理（txt、pdf、docx、pptx 等）
+3.  **MinerU 双引擎 PDF 解析**：OCR + 原生解析，保留表格、公式和章节结构
+4.  **层级感知切分**：招股说明书等结构化文档按标题层级智能拆分，chunk 携带章节元数据，检索精度更高
+5.  **章节元数据过滤**：自动识别查询中的章节关键词，优先在相关章节检索，先过滤后补充
+6.  **混合检索**：向量 + BM25 关键词联合检索，支持自适应策略选择
+7.  **Neo4j 知识图谱**：实体抽取、关系构建与可视化
+8.  提供直观易用的 Web 管理界面
+9.  支持多用户系统和权限管理
+10. 模块化设计，易于扩展和定制
+11. 支持对接多种大语言模型（DeepSeek、Ollama、Qwen、Kimi、GLM 等）
+12. 提供 Langfuse 调用链路追踪和监控功能
+
+## 参考链接
+
+- [`CLAUDE.md`](CLAUDE.md) — AI 协同开发指南（项目总览）
+- [`CODEBUDDY.md`](CODEBUDDY.md) — CodeBuddy 项目指南
+- [`docs/详细设计/`](docs/详细设计/) — 前后端详细设计文档
+- [后端 CLAUDE.md](llm_backend/CLAUDE.md) — 后端开发指南
+- [前端 CLAUDE.md](llm_frontend/CLAUDE.md) — 前端开发指南

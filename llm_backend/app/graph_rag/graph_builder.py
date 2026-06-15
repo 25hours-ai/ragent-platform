@@ -377,6 +377,7 @@ class GraphRAGBuilder:
         # 添加节点
         workflow.add_node("determine_processing_type", self.nodes.determine_processing_type)
         workflow.add_node("retrieve_documents", self.nodes.retrieve_documents)
+        workflow.add_node("retrieve_from_kg", self.nodes.retrieve_from_kg)        # v2.4 新增：KG 增强检索
         workflow.add_node("query_finance_database", self.nodes.query_finance_database)
         workflow.add_node("generate_response", self.nodes.generate_response)
         
@@ -395,8 +396,9 @@ class GraphRAGBuilder:
             }
         )
         
-        # 添加文档检索后的边
-        workflow.add_edge("retrieve_documents", "generate_response")
+        # v2.4：文档检索 → KG 检索 → 生成回答
+        workflow.add_edge("retrieve_documents", "retrieve_from_kg")
+        workflow.add_edge("retrieve_from_kg", "generate_response")
         
         # 添加金融数据库查询后的边
         workflow.add_conditional_edges(

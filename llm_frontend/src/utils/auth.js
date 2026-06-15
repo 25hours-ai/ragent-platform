@@ -35,10 +35,21 @@ export function isLoggedIn() {
 
 // ─── 登出 ────────────────────────────────────────────────────
 
+const SESSION_EXPIRED_KEY = 'session_expired'
+
 export function logout() {
   clearTokens()
   // 使用 window.location 确保即使 router 未就绪也能跳转
   window.location.href = '/'
+}
+
+/**
+ * 会话过期时强制踢出：清除 token、标记过期、跳转登录页
+ */
+function forceLogoutOnExpiry() {
+  clearTokens()
+  sessionStorage.setItem(SESSION_EXPIRED_KEY, '1')
+  window.location.href = '/?expired=1'
 }
 
 // ─── Token 刷新（带互斥锁） ──────────────────────────────────
@@ -51,6 +62,8 @@ async function refreshAccessToken() {
 
   const refreshToken = getRefreshToken()
   if (!refreshToken) {
+    // 没有 refresh token，无法续期，强制踢出
+    forceLogoutOnExpiry()
     throw new Error('No refresh token available')
   }
 
@@ -63,9 +76,8 @@ async function refreshAccessToken() {
       })
 
       if (!response.ok) {
-        // 刷新失败，清除 token，跳转登录
-        clearTokens()
-        window.location.href = '/'
+        // 刷新失败，清除 token、标记过期、跳转登录页
+        forceLogoutOnExpiry()
         throw new Error('Refresh token expired')
       }
 
@@ -126,8 +138,9 @@ export async function authFetch(url, options = {}, { skipAuth = false, rawRespon
       const retryOptions = { ...options, headers }
       response = await fetch(url, retryOptions)
     } catch {
-      // 刷新失败，refreshAccessToken 内部已跳转登录页
-      return rawResponse ? response : null
+      // 刷新失败，forceLogoutOnExpiry() 内部已清理 token 并跳转登录页
+      // 返回 null 阻止调用方展示错误信息（用户正在被踢出）
+      return null
     }
   }
 

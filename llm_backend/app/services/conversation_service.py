@@ -72,7 +72,8 @@ class ConversationService:
                 'role': 'user' if msg.sender == 'user' else 'assistant',  # 将sender转换为role
                 'content': msg.content,
                 'created_at': msg.created_at,
-                'message_type': msg.message_type
+                'message_type': msg.message_type,
+                'metadata': msg.ext_data or {},  # v2.3: 包含 retrieved_docs 等（ORM列名ext_data，API键名metadata）
             } for msg in messages]
     
     @staticmethod
@@ -165,7 +166,8 @@ class ConversationService:
     @staticmethod
     async def save_message(conversation_id: int, 
                            content: str, 
-                           role: str) -> Message:
+                           role: str,
+                           metadata: dict = None) -> Message:
         """
         保存消息到数据库
         
@@ -173,6 +175,7 @@ class ConversationService:
             conversation_id (int): 会话ID
             content (str): 消息内容
             role (str): 发送者角色 ('user' 或 'assistant')
+            metadata (dict, optional): 附加元数据（如 retrieved_docs）
             
         Returns:
             Message: 保存的消息对象
@@ -185,7 +188,8 @@ class ConversationService:
                 message = Message(
                     conversation_id=conversation_id,
                     content=content,
-                    sender=role
+                    sender=role,
+                    ext_data=metadata
                 )
                 session.add(message)
                 await session.commit()

@@ -64,6 +64,9 @@ class Settings(BaseSettings):
     NEO4J_USER: str = "neo4j"
     NEO4J_PASSWORD: str = "password"
     NEO4J_DATABASE: str = "neo4j"
+
+    # 知识图谱开关（v2.4 新增）
+    KG_ENABLED: bool = False  # 默认关闭，可通过系统设置动态开启
     
     # Service selection
     CHAT_SERVICE: ServiceType = ServiceType.OLLAMA

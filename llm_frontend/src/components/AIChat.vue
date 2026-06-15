@@ -131,11 +131,37 @@
               </div>
               <div class="message-content">
                 <div
-                  v-if="message.role === 'assistant'"
+                  v-if="message.role === 'assistant' && message.content"
                   class="message-text markdown-body"
                   v-html="renderMarkdown(message.content)"
                 ></div>
+                <div v-else-if="message.role === 'assistant' && isStreaming && processingStatus" class="processing-status">
+                  <span class="processing-dot"></span>
+                  <span class="processing-text">{{ processingStatus }}</span>
+                </div>
                 <div v-else class="message-text">{{ message.content }}</div>
+                <!-- 召回来源面板 -->
+                <div v-if="message.role === 'assistant' && message.sources && message.sources.length > 0" class="sources-panel">
+                  <div class="sources-header" @click="message.sourcesExpanded = !message.sourcesExpanded">
+                    <span class="sources-toggle-icon">{{ message.sourcesExpanded !== false ? '▾' : '▸' }}</span>
+                    <span class="sources-label">参考来源</span>
+                    <span class="sources-badge">{{ message.retrievalStrategy ? message.retrievalStrategy.toUpperCase() : 'RAG' }}</span>
+                    <span class="sources-count">共 {{ message.sources.length }} 条</span>
+                  </div>
+                  <div v-if="message.sourcesExpanded !== false" class="sources-list">
+                    <div v-for="(source, i) in message.sources" :key="i" class="source-item">
+                      <div class="source-main">
+                        <span class="source-index">#{{ i + 1 }}</span>
+                        <span class="source-filename" :title="source.file_name">{{ source.file_name || '未知文档' }}</span>
+                        <span v-if="source.chapter" class="source-tag">{{ source.chapter }}</span>
+                      </div>
+                      <div class="source-meta">
+                        <span v-if="source.score != null && source.score > 0" class="source-score">相关度 {{ source.score.toFixed(2) }}</span>
+                      </div>
+                      <div v-if="source.content_preview" class="source-preview">{{ truncateText(source.content_preview, 200) }}</div>
+                    </div>
+                  </div>
+                </div>
                 <div class="message-time data-value">{{ formatTime(message.created_at) }}</div>
               </div>
               <div v-if="message.role === 'user'" class="avatar user-avatar">
@@ -146,19 +172,7 @@
               </div>
             </div>
 
-            <!-- Typing Indicator -->
-            <div v-if="isStreaming" class="message received">
-              <div class="avatar ai-avatar">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <path d="M12 2L2 7l10 5 10-5-10-5z"></path>
-                  <path d="M2 17l10 5 10-5"></path>
-                  <path d="M2 12l10 5 10-5"></path>
-                </svg>
-              </div>
-              <div class="message-content">
-                <div class="typing-indicator"><span></span><span></span><span></span></div>
-              </div>
-            </div>
+
           </div>
 
           <!-- Input Area -->
@@ -218,6 +232,9 @@ export default {
       userId: null,
       isCreatingConversation: false,
       isStreaming: false,
+      processingStatus: '',      // v2.4: 当前处理阶段提示文字
+      _cycleTimer: null,         // 进度动画定时器
+      _cycleIdx: 0,             // 当前动画步骤
       sidebarCollapsed: false,
     }
   },
@@ -230,10 +247,42 @@ export default {
       console.error('组件初始化失败:', error)
     }
   },
+  watch: {
+    // v2.4: 流式开始/结束时控制进度动画
+    isStreaming(val) {
+      if (val) this._startProgressCycle()
+      else this._stopProgressCycle()
+    },
+  },
   methods: {
+    _startProgressCycle() {
+      this._cycleIdx = 0
+      const steps = ['正在分析您的问题...', '正在检索相关文档...', '正在组织回答...']
+      this.processingStatus = steps[0]
+      this._cycleTimer = setInterval(() => {
+        this._cycleIdx++
+        if (this._cycleIdx >= steps.length - 1) {
+          // 停在最后一步，不再循环回去
+          clearInterval(this._cycleTimer)
+          this._cycleTimer = null
+          this.processingStatus = steps[steps.length - 1]
+          return
+        }
+        this.processingStatus = steps[this._cycleIdx]
+      }, 2000)
+    },
+    _stopProgressCycle() {
+      clearInterval(this._cycleTimer)
+      this._cycleTimer = null
+      this.processingStatus = ''
+    },
     renderMarkdown(text) {
       if (!text) return ''
       try { return marked.parse(text) } catch { return text.replace(/\n/g, '<br>') }
+    },
+    truncateText(text, maxLen) {
+      if (!text) return ''
+      return text.length > maxLen ? text.substring(0, maxLen) + '...' : text
     },
     autoResize() {
       const el = this.$refs.inputRef
@@ -243,7 +292,13 @@ export default {
     scrollToBottom() {
       this.$nextTick(() => {
         const c = this.$refs.chatContainer
-        if (c) c.scrollTop = c.scrollHeight
+        if (!c) return
+        // 使用 requestAnimationFrame 等待浏览器完成 Markdown 渲染布局后再滚动
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            c.scrollTo({ top: c.scrollHeight, behavior: 'smooth' })
+          })
+        })
       })
     },
     async fetchUserInfo() {
@@ -292,7 +347,14 @@ export default {
       if (!conversationId || String(conversationId).startsWith('temp-') || !this.userId) { this.messages = []; return }
       try {
         const msgs = await authFetch(`/api/conversations/${encodeURIComponent(conversationId)}/messages?user_id=${encodeURIComponent(this.userId)}`)
-        this.messages = (msgs || []).map(m => ({ ...m, created_at: m.created_at || new Date().toISOString() }))
+        this.messages = (msgs || []).map(m => ({
+          ...m,
+          created_at: m.created_at || new Date().toISOString(),
+          sources: (m.metadata && m.metadata.sources) || [],
+          retrievalStrategy: (m.metadata && m.metadata.retrieval_strategy) || '',
+          retrievalCount: (m.metadata && m.metadata.retrieval_count) || 0,
+          sourcesExpanded: false,  // 历史消息默认折叠
+        }))
         this.scrollToBottom()
       } catch (error) { this.messages = [] }
     },
@@ -308,10 +370,17 @@ export default {
       const msgToSend = this.newMessage
       this.newMessage = ''
       this.isStreaming = true
+      this.processingStatus = '正在分析您的问题...'
       this.scrollToBottom()
       this.autoResize()
       try {
         const response = await authFetch('/api/chat', { method: 'POST', body: JSON.stringify({ messages: [{ role: 'user', content: msgToSend }], user_id: this.userId, conversation_id: this.currentConversationId }) }, { rawResponse: true })
+        // authFetch 返回 null 说明 token 刷新失败，用户已被踢出，无需展示错误
+        if (response === null) {
+          this.isStreaming = false
+          this.processingStatus = ''
+          return
+        }
         if (response.ok) {
           const aiMsg = { role: 'assistant', content: '', conversation_id: this.currentConversationId, created_at: new Date().toISOString() }
           this.messages.push(aiMsg)
@@ -319,13 +388,30 @@ export default {
           let hadContent = false
           try {
             await consumeSseResponse(response, {
-              onDelta: (text) => { hadContent = true; this.messages[idx].content += text; this.isStreaming = false; this.scrollToBottom() },
-              onError: (msg) => { this.isStreaming = false; if (!hadContent) this.messages[idx].content = msg; else this.messages[idx].content += `\n\n[错误] ${msg}`; this.scrollToBottom() },
+              onDelta: (text) => { hadContent = true; this.messages[idx].content += text; this.scrollToBottom() },
+              onError: (msg) => { this.isStreaming = false; this.processingStatus = ''; if (!hadContent) this.messages[idx].content = msg; else this.messages[idx].content += `\n\n[错误] ${msg}`; this.scrollToBottom() },
+              onEvent: (evt) => {
+                if (evt.type === 'progress') {
+                  // v2.4: SSE 进度事件 — 覆盖轮播文字（不计 streaming，由 watch 清理）
+                  if (evt.data.status !== 'streaming') {
+                    this.processingStatus = evt.data.message || ''
+                  }
+                }
+                if (evt.type === 'retrieval_metadata') {
+                  this.messages[idx].sources = evt.data.sources || []
+                  this.messages[idx].retrievalStrategy = evt.data.retrieval_strategy || ''
+                  this.messages[idx].retrievalCount = evt.data.retrieval_count || 0
+                  this.messages[idx].sourcesExpanded = true
+                }
+              },
             })
-          } catch (e) { this.isStreaming = false; this.messages[idx].content = '流式响应读取失败，请稍后重试。' }
+          } catch (e) { this.isStreaming = false; this.processingStatus = ''; this.messages[idx].content = '流式响应读取失败，请稍后重试。' }
+          this.isStreaming = false
+          this.processingStatus = ''
           this.scrollToBottom()
         } else {
           this.isStreaming = false
+          this.processingStatus = ''
           let errMsg = '抱歉，我无法处理您的请求。请稍后再试。'
           if (response.status === 422) errMsg = '请求格式错误，请检查您的输入并重试。'
           else if (response.status === 401) errMsg = '认证失败，请重新登录。'
@@ -335,6 +421,7 @@ export default {
         }
       } catch (error) {
         this.isStreaming = false
+        this.processingStatus = ''
         this.messages.push({ role: 'assistant', content: '网络错误，请检查您的连接后重试。', conversation_id: this.currentConversationId, created_at: new Date().toISOString() })
         this.scrollToBottom()
       }
@@ -593,6 +680,7 @@ export default {
   flex: 1;
   padding: 24px;
   overflow-y: auto;
+  scroll-behavior: smooth;
   display: flex;
   flex-direction: column;
   gap: 24px;
@@ -715,6 +803,10 @@ export default {
   border-top-right-radius: var(--radius-sm);
   color: var(--text-inverse);
 }
+.message.sent .message-text::selection {
+  background: rgba(255, 255, 255, 0.4);
+  color: #ffffff;
+}
 
 /* Markdown */
 .markdown-body :deep(p) { margin: 0 0 8px; }
@@ -752,6 +844,113 @@ export default {
 }
 .markdown-body :deep(th) { background: var(--bg-tertiary); font-weight: 600; }
 
+/* Recall Sources Panel */
+.sources-panel {
+  margin-top: 8px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  font-size: 0.78rem;
+}
+.sources-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  cursor: pointer;
+  user-select: none;
+  color: var(--text-secondary);
+  transition: background 0.15s;
+}
+.sources-header:hover { background: var(--bg-tertiary); color: var(--text-primary); }
+.sources-toggle-icon { font-size: 0.65rem; width: 12px; text-align: center; flex-shrink: 0; }
+.sources-label { font-weight: 600; }
+.sources-badge {
+  font-size: 0.68rem;
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-primary);
+  color: var(--text-inverse);
+  font-family: var(--font-mono);
+  font-weight: 500;
+}
+.sources-count {
+  margin-left: auto;
+  color: var(--text-muted);
+  font-size: 0.7rem;
+  font-family: var(--font-mono);
+}
+
+.sources-list {
+  border-top: 1px solid var(--border-subtle);
+  padding: 4px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+.sources-list::-webkit-scrollbar { width: 3px; }
+.sources-list::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 2px; }
+
+.source-item {
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  transition: background 0.12s;
+}
+.source-item:hover { background: var(--bg-tertiary); }
+.source-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.source-index {
+  color: var(--text-muted);
+  font-size: 0.7rem;
+  font-family: var(--font-mono);
+  flex-shrink: 0;
+  min-width: 18px;
+}
+.source-filename {
+  font-weight: 500;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.source-tag {
+  font-size: 0.65rem;
+  padding: 0 5px;
+  border-radius: 2px;
+  background: var(--bg-tertiary);
+  color: var(--text-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.source-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-left: 26px;
+  margin-top: 2px;
+}
+.source-score {
+  font-size: 0.7rem;
+  color: var(--accent-primary);
+  font-family: var(--font-mono);
+  flex-shrink: 0;
+}
+.source-preview {
+  font-size: 0.73rem;
+  color: var(--text-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-height: 1.45;
+  margin-top: 4px;
+  white-space: normal;
+  word-break: break-all;
+}
+
 .message-time {
   font-size: 0.7rem;
   margin-top: 4px;
@@ -760,30 +959,37 @@ export default {
   font-family: var(--font-mono);
 }
 
-/* Typing Indicator */
-.typing-indicator {
+/* Processing Status Indicator (v2.4) */
+.processing-status {
   display: flex;
-  gap: 5px;
-  padding: 14px 18px;
-  background: var(--bg-card);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-  border-top-left-radius: var(--radius-sm);
-  box-shadow: var(--shadow-sm);
+  align-items: center;
+  gap: 10px;
+  padding: 12px 18px;
+  background: var(--bg-card, #fff);
+  border: 1px solid var(--border-subtle, #e2e8f0);
+  border-radius: var(--radius-lg, 12px);
+  border-top-left-radius: var(--radius-sm, 4px);
+  box-shadow: var(--shadow-sm, 0 1px 3px rgba(0,0,0,0.1));
+  min-height: 42px;
 }
-.typing-indicator span {
-  width: 7px;
-  height: 7px;
+.processing-dot {
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
-  background: var(--accent-primary);
-  animation: typing 1.4s infinite ease-in-out;
+  background: var(--accent-primary, #2563eb);
+  flex-shrink: 0;
+  animation: pulse-dot 1.2s infinite ease-in-out;
 }
-.typing-indicator span:nth-child(2) { animation-delay: 0.2s; }
-.typing-indicator span:nth-child(3) { animation-delay: 0.4s; }
+.processing-text {
+  font-size: 0.88rem;
+  color: #475569;
+  line-height: 1.4;
+  font-weight: 500;
+}
 
-@keyframes typing {
-  0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
-  30% { transform: translateY(-6px); opacity: 1; }
+@keyframes pulse-dot {
+  0%, 100% { opacity: 0.4; transform: scale(0.8); }
+  50% { opacity: 1; transform: scale(1.2); }
 }
 @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes msgIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }

@@ -55,6 +55,13 @@
             </svg>
             <p>搜索并选择一个公司以查看其知识图谱</p>
           </div>
+          <div v-else-if="graphError" class="kg-error">
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0.4">
+              <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+            </svg>
+            <p>{{ graphError }}</p>
+            <button class="btn btn-sm btn-secondary" @click="fetchDetail(currentCompany)">重试</button>
+          </div>
           <div v-else ref="graphContainer" class="graph-container" @click="onGraphClick"></div>
         </div>
 
@@ -114,30 +121,30 @@
 </template>
 
 <script>
-import { DataSet, Network } from 'vis-network'
-import 'vis-network/styles/vis-network.min.css'
+import { Network } from 'vis-network/standalone'
+import { DataSet } from 'vis-data'
 import AppLayout from './AppLayout.vue'
 import { listCompanies, getCompanyDetail } from '@/api/graph'
 
-// 实体类型 → 颜色映射
+// 实体类型 → 颜色映射（vis-network 使用 background/border 字段名）
 const TYPE_COLORS = {
-  CompanyName: { bg: '#0969da', border: '#0550ae' },
-  LegalRepresentative: { bg: '#cf222e', border: '#a40e26' },
-  ActualController: { bg: '#bf8700', border: '#9a6b00' },
-  Shareholder: { bg: '#b87333', border: '#8b5622' },
-  KeyExecutive: { bg: '#8250df', border: '#6133b0' },
-  Sponsor: { bg: '#1a7f37', border: '#135c26' },
-  LawFirm: { bg: '#0550ae', border: '#033a7a' },
-  AccountingFirm: { bg: '#656d76', border: '#4b535a' },
-  HistoricalCompany: { bg: '#636c76', border: '#495057' },
-  HoldingCompany: { bg: '#bf3989', border: '#99276f' },
-  Client: { bg: '#2da44e', border: '#1f7a37' },
-  Supplier: { bg: '#d4a72c', border: '#aa811f' },
-  Competitor: { bg: '#cf222e', border: '#a40e26' },
-  Product: { bg: '#1a7f37', border: '#135c26' },
-  StockCode: { bg: '#0969da', border: '#0550ae' },
-  RegisteredCapital: { bg: '#6e44ff', border: '#5229cc' },
-  default: { bg: '#8c959f', border: '#656d76' }
+  CompanyName: { background: '#0969da', border: '#0550ae' },
+  LegalRepresentative: { background: '#cf222e', border: '#a40e26' },
+  ActualController: { background: '#bf8700', border: '#9a6b00' },
+  Shareholder: { background: '#b87333', border: '#8b5622' },
+  KeyExecutive: { background: '#8250df', border: '#6133b0' },
+  Sponsor: { background: '#1a7f37', border: '#135c26' },
+  LawFirm: { background: '#0550ae', border: '#033a7a' },
+  AccountingFirm: { background: '#656d76', border: '#4b535a' },
+  HistoricalCompany: { background: '#636c76', border: '#495057' },
+  HoldingCompany: { background: '#bf3989', border: '#99276f' },
+  Client: { background: '#2da44e', border: '#1f7a37' },
+  Supplier: { background: '#d4a72c', border: '#aa811f' },
+  Competitor: { background: '#cf222e', border: '#a40e26' },
+  Product: { background: '#1a7f37', border: '#135c26' },
+  StockCode: { background: '#0969da', border: '#0550ae' },
+  RegisteredCapital: { background: '#6e44ff', border: '#5229cc' },
+  default: { background: '#8c959f', border: '#656d76' }
 }
 
 // 实体类型中文映射
@@ -180,16 +187,21 @@ export default {
       network: null,
       nodesDataset: null,
       edgesDataset: null,
+      graphError: '',
+      _kgTimer: null,
       // 常量
       typeNameMap: TYPE_NAME_MAP
     }
   },
   watch: {
     currentCompany(newVal) {
+      if (this._kgTimer) { clearTimeout(this._kgTimer); this._kgTimer = null }
       if (newVal) {
-        this.$nextTick(() => {
+        // 等待数据加载完成 + DOM 更新后再初始化 vis-network
+        this._kgTimer = setTimeout(() => {
+          this._kgTimer = null
           this.initGraph()
-        })
+        }, 200)
       }
     }
   },
@@ -201,6 +213,7 @@ export default {
     })
   },
   beforeUnmount() {
+    if (this._kgTimer) { clearTimeout(this._kgTimer); this._kgTimer = null }
     if (this.network) {
       this.network.destroy()
       this.network = null
@@ -244,6 +257,7 @@ export default {
       await this.fetchDetail(this.currentCompany)
     },
     clearSearch() {
+      if (this._kgTimer) { clearTimeout(this._kgTimer); this._kgTimer = null }
       this.searchKeyword = ''
       this.suggestions = []
       this.showSuggestions = false
@@ -251,6 +265,7 @@ export default {
       this.relationsData = {}
       this.entityBreakdown = []
       this.graphStats = { total_nodes: 0, total_relations: 0 }
+      this.graphError = ''
       if (this.network) {
         this.network.destroy()
         this.network = null
@@ -260,6 +275,7 @@ export default {
     // ── 数据获取 ──
     async fetchDetail(companyName) {
       this.loading = true
+      this.graphError = ''
       try {
         const res = await getCompanyDetail(companyName)
         const data = res.data || res
@@ -280,10 +296,12 @@ export default {
         this.entityBreakdown = Object.entries(typeCounts)
           .map(([type, count]) => ({ type, count }))
           .sort((a, b) => b.count - a.count)
-      } catch {
+      } catch (e) {
+        console.error('[KG] 获取公司详情失败:', e)
         this.relationsData = {}
         this.entityBreakdown = []
         this.graphStats = { total_nodes: 0, total_relations: 0 }
+        this.graphError = '获取图谱数据失败，请稍后重试。'
       } finally {
         this.loading = false
       }
@@ -292,8 +310,19 @@ export default {
     // ── 图谱渲染 ──
     initGraph() {
       if (!this.currentCompany) return
+      if (this._kgTimer) { clearTimeout(this._kgTimer); this._kgTimer = null }
       const container = this.$refs.graphContainer
-      if (!container) return
+      if (!container) {
+        console.warn('[KG] graphContainer ref 不存在，150ms 后重试')
+        this._kgTimer = setTimeout(() => this.initGraph(), 150)
+        return
+      }
+      // 等待容器获得实际尺寸（vis-network 需要非零宽高）
+      if (container.clientWidth === 0 || container.clientHeight === 0) {
+        console.warn(`[KG] 容器尺寸为 ${container.clientWidth}x${container.clientHeight}，100ms 后重试`)
+        this._kgTimer = setTimeout(() => this.initGraph(), 100)
+        return
+      }
 
       if (this.network) {
         this.network.destroy()
@@ -342,15 +371,22 @@ export default {
         layout: { improvedLayout: true }
       }
 
-      this.network = new Network(container, { nodes: this.nodesDataset, edges: this.edgesDataset }, options)
+      try {
+        this.network = new Network(container, { nodes: this.nodesDataset, edges: this.edgesDataset }, options)
+        this.graphError = ''
 
-      this.network.on('click', (params) => {
-        if (params.nodes.length) {
-          const nodeId = params.nodes[0]
-          const node = this.nodesDataset.get(nodeId)
-          this.focusNode(nodeId, node && node.label)
-        }
-      })
+        this.network.on('click', (params) => {
+          if (params.nodes.length) {
+            const nodeId = params.nodes[0]
+            const node = this.nodesDataset.get(nodeId)
+            this.focusNode(nodeId, node && node.label)
+          }
+        })
+      } catch (e) {
+        console.error('[KG] 图谱初始化失败:', e)
+        this.graphError = '图谱渲染失败: ' + (e.message || '未知错误')
+        this.network = null
+      }
     },
 
     buildGraphData() {
@@ -611,7 +647,8 @@ export default {
 }
 
 .kg-loading,
-.kg-placeholder {
+.kg-placeholder,
+.kg-error {
   width: 100%;
   height: 100%;
   display: flex;
@@ -621,6 +658,10 @@ export default {
   gap: var(--space-md);
   color: var(--text-muted);
   font-size: 0.9rem;
+}
+
+.kg-error p {
+  color: var(--danger, #cf222e);
 }
 
 .spinner {

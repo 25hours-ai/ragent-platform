@@ -279,6 +279,9 @@ export default {
         this.loadingStatus = '正在检测 PDF 类型...'
         const response = await compareParsingStream(file)
 
+        // authFetch 返回 null 说明 token 刷新失败，用户已被踢出
+        if (!response) return
+
         if (!response.ok) {
           throw new Error(`服务器错误: ${response.status}`)
         }

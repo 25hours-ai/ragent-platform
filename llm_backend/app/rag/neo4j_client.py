@@ -215,16 +215,15 @@ class Neo4jClient:
 
     def get_company_subgraph(self, company_name: str, depth: int = 1) -> dict:
         """
-        获取以指定公司为中心的 1-hop 子图
+        获取以指定公司为中心的 N-hop 子图
 
         返回: {"nodes": [...], "relations": [...]}
         """
-        depth_clause = "*1" if depth == 1 else f"*1..{depth}"
-
         # 查询节点和关系
+        # 注意: (c)-[r]-(n) 匹配任意方向的单跳关系，不加类型限制
         cypher = f"""
             MATCH (c:CompanyName {{name: $name}})
-            OPTIONAL MATCH path = (c)-[r{':' if depth == 1 else ''}]-()
+            OPTIONAL MATCH path = (c)-[r]-()
             RETURN c, path
             LIMIT 200
         """
@@ -293,6 +292,18 @@ class Neo4jClient:
             SKIP $offset LIMIT $limit
         """
         result = self.run_query(cypher, {"offset": offset, "limit": limit})
+        return [r["name"] for r in result]
+
+    def search_companies(self, keyword: str, limit: int = 50) -> list[str]:
+        """按关键词搜索公司名称（仅搜索 CompanyName 标签）"""
+        cypher = """
+            MATCH (n:CompanyName)
+            WHERE n.name CONTAINS $keyword
+            RETURN n.name AS name
+            ORDER BY n.name
+            LIMIT $limit
+        """
+        result = self.run_query(cypher, {"keyword": keyword, "limit": limit})
         return [r["name"] for r in result]
 
     # ------ 数据清理 ------

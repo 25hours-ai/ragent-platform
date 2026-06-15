@@ -5,8 +5,9 @@ from app.graph_rag.graph_builder import graph_builder
 from app.graph_rag.state import GraphState
 from langchain_core.messages import HumanMessage, AIMessage
 import json
+import asyncio
 
-from app.core.sse import format_sse_error, format_sse_response
+from app.core.sse import format_sse_data, format_sse_error, format_sse_response, format_sse_progress
 from app.core.langfuse_integration import get_langchain_callback
 from ..core.logger import get_logger
 
@@ -134,7 +135,7 @@ class RAGChatService:
     
     async def generate_stream(self, messages, user_id, conversation_id, 
                               on_complete=None):
-        """生成聊天回复流"""
+        """生成聊天回复流 — v2.4: 流式进度通知"""
         try:
             # 构建初始状态
             state: GraphState = {
@@ -143,17 +144,71 @@ class RAGChatService:
                 "conversation_id": conversation_id
             }
             
-            # 执行GraphRAG图
+            # 进度1：开始分析意图
+            yield format_sse_progress("analyzing", "正在分析您的问题...")
+            
+            # 执行GraphRAG图（v2.4: 使用 astream 逐步获取节点输出）
             callbacks = get_langchain_callback(
                 session_id=str(conversation_id),
                 user_id=str(user_id)
             )
-            final_state = self.graph_rag.invoke(state, config={"callbacks": callbacks})
             
-            # 获取最终响应 - 修复：从response字段而不是messages字段获取
+            step = 0
+            final_state = None
+            async for current_state in self.graph_rag.astream(
+                state,
+                stream_mode="values",
+                config={"callbacks": callbacks},
+            ):
+                step += 1
+                final_state = current_state
+                pt = current_state.get("processing_type", "")
+                
+                # 根据步骤数 + 状态内容推送进度
+                if step == 1:
+                    # determine_processing_type 完成 — 根据意图推送下一步
+                    if pt in ("prospectus_rag", "general_rag"):
+                        yield format_sse_progress("retrieving", "正在检索相关文档...")
+                    elif pt in ("finance_agent", "complex_finance_query"):
+                        yield format_sse_progress("querying", "正在查询金融数据库...")
+                elif step == 2:
+                    # retrieve_documents 或 query_finance_database 完成
+                    has_response = bool(current_state.get("response"))
+                    if has_response:
+                        break
+                    if pt in ("prospectus_rag", "general_rag"):
+                        # 文档检索完成 → 进入 KG 检索
+                        yield format_sse_progress("retrieving_kg", "正在检索知识图谱...")
+                    else:
+                        # 金融查询路径
+                        has_retrieved = current_state.get("retrieved_docs") or current_state.get("context")
+                        has_query = current_state.get("query_result")
+                        if has_retrieved or has_query:
+                            yield format_sse_progress("generating", "正在组织回答...")
+                        else:
+                            yield format_sse_progress("retrieving", "正在检索相关文档...")
+                elif step == 3:
+                    has_response = bool(current_state.get("response"))
+                    if has_response:
+                        break
+                    if pt in ("prospectus_rag", "general_rag"):
+                        # KG 检索完成 → 准备生成回答
+                        yield format_sse_progress("generating", "正在组织回答...")
+                    else:
+                        # 金融回退路径（retrieve_documents 完成）
+                        yield format_sse_progress("generating", "正在组织回答...")
+            
+            if final_state is None:
+                final_state = {
+                    "response": "抱歉，无法生成回复。",
+                    "retrieved_docs": [],
+                    "retrieval_strategy": "",
+                    "retrieval_count": 0,
+                }
+            
+            # 获取最终响应
             response_content = final_state.get("response", "")
             if not response_content:
-                # 如果response字段为空，回退到原来的方式
                 response_messages = final_state.get("messages", [])
                 if response_messages:
                     response_content = response_messages[-1].content if hasattr(response_messages[-1], 'content') else str(response_messages[-1])
@@ -167,16 +222,36 @@ class RAGChatService:
                                   content=user_message, 
                                   role="user")
             
+            # 发送检索元数据事件（在流式输出前）
+            retrieved_docs = final_state.get("retrieved_docs", [])
+            if retrieved_docs:
+                retrieval_meta = {
+                    "type": "retrieval_metadata",
+                    "retrieval_strategy": final_state.get("retrieval_strategy", ""),
+                    "retrieval_count": final_state.get("retrieval_count", 0),
+                    "sources": retrieved_docs,
+                }
+                yield format_sse_data(retrieval_meta)
+            
+            # 进度5：开始流式输出
+            yield format_sse_progress("streaming", "")
+            
             # 流式输出（SSE：data: {"response": "..."}\n\n）
             for char in response_content:
                 yield format_sse_response(char)
+                await asyncio.sleep(0.015)  # 15ms 延迟，产生可见的逐字流式效果
 
-            # 保存AI回复到数据库
+            # 保存AI回复到数据库（v2.3: 附带召回元数据）
             if on_complete:
                 await on_complete(
                     conversation_id=conversation_id,
                     content=response_content,
                     role="assistant",
+                    metadata={
+                        "sources": retrieved_docs,
+                        "retrieval_strategy": final_state.get("retrieval_strategy", ""),
+                        "retrieval_count": final_state.get("retrieval_count", 0),
+                    } if retrieved_docs else None,
                 )
 
             logger.info(f"Chat completed with response: {response_content}")

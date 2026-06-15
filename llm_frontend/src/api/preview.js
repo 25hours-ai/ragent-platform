@@ -67,6 +67,8 @@ export async function getPdfStatistics(filename) {
  */
 export async function getMarkdownFile(filename) {
   const res = await authFetch(`${BASE}/markdown/${encodeURIComponent(filename)}`, {}, { rawResponse: true })
+  // authFetch 返回 null 说明 token 刷新失败，用户已被踢出
+  if (!res) throw new Error('Markdown 文件获取失败')
   if (!res.ok) {
     throw new Error('Markdown 文件不存在')
   }

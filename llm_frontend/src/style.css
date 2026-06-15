@@ -546,8 +546,14 @@ select.form-input {
    SELECTION
    ============================================================ */
 ::selection {
-  background: var(--accent-primary);
-  color: var(--text-inverse);
+  background: rgba(9, 105, 218, 0.35);
+  color: inherit;
+}
+
+/* 蓝底白字区域的选中高亮 — 用白色半透明覆盖，避免蓝上蓝不可见 */
+.btn-primary::selection {
+  background: rgba(255, 255, 255, 0.4);
+  color: #ffffff;
 }
 
 /* ============================================================
